@@ -5,11 +5,11 @@
 	"info": {
 		"0409": {
 			"ProductVersion": "0.1.0",
-			"CompanyName": "GeneSYS",
+			"CompanyName": "Genesys",
 			"FileDescription": "Gestión integral de estacionamientos",
-			"LegalCopyright": "(c) 2026, GeneSYS",
+			"LegalCopyright": "(c) 2026, Genesys",
 			"ProductName": "ezparking",
-			"Comments": "ezparking by GeneSYS"
+			"Comments": "ezparking by Genesys"
 		}
 	}
 }

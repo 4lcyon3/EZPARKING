@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log"
+	"log/slog"
 	"time"
 
+	"github.com/4lcyon3/ezparking/internal/infra/bootstrap"
 	"github.com/4lcyon3/ezparking/internal/uiapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -18,6 +21,10 @@ const (
 )
 
 func main() {
+	rt, err := bootstrap.Start(context.Background())
+	if err != nil {
+		log.Fatalf("arranque: %v", err)
+	}
 	winRef := &uiapi.WindowRef{}
 
 	bringToFront := func() {
@@ -34,13 +41,16 @@ func main() {
 
 	app := application.New(application.Options{
 		Name:        "ezparking",
-		Description: "Gestión integral de estacionamientos · GeneSYS",
+		Description: "Gestión integral de estacionamientos · Genesys",
 		Services: []application.Service{
 			application.NewService(uiapi.NewAppInfoService(appVersion)),
 			application.NewService(uiapi.NewUIService(winRef)),
 		},
-		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
-		Flags:  map[string]any{"appVersion": appVersion, "vendor": "GeneSYS"},
+		Assets:     application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Flags:      map[string]any{"appVersion": appVersion, "vendor": "Genesys"},
+		Logger:     rt.Logger,
+		LogLevel:   slog.LevelWarn,
+		OnShutdown: rt.Shutdown,
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               appID,
 			OnSecondInstanceLaunch: func(_ application.SecondInstanceData) { bringToFront() },
@@ -64,7 +74,6 @@ func main() {
 	})
 	winRef.Set(win)
 
-	// Red de seguridad: si el frontend fallara, la ventana no queda oculta para siempre.
 	go func() {
 		time.Sleep(5 * time.Second)
 		if w := winRef.Get(); w != nil && !w.IsVisible() {

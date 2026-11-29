@@ -20,7 +20,7 @@ export default function App() {
     })();
   }, []);
 
-  // Avisamos a Go después de que el shell haya pintado de verdad.
+  // Avisamos a Go cuando el shell ya pintó: recién ahí se muestra la ventana.
   useEffect(() => {
     if (!ready) return;
     const id = requestAnimationFrame(() => { UIService.Ready().catch(console.error); });
@@ -28,5 +28,5 @@ export default function App() {
   }, [ready]);
 
   if (!ready) return <Splash label="Preparando…" />;
-  return <AppShell version={info?.version ?? "0.1.0"} vendor={info?.vendor ?? "GeneSYS"} />;
+  return <AppShell version={info?.version ?? "0.1.0"} vendor={info?.vendor ?? "Genesys"} />;
 }

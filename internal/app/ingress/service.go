@@ -1,0 +1,326 @@
+// Package ingress implementa los casos de uso de entrada de vehículos.
+// Solo depende del dominio y de los puertos: ni SQLite ni Wails aparecen aquí.
+package ingress
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/4lcyon3/ezparking/internal/domain"
+	"github.com/4lcyon3/ezparking/internal/domain/money"
+	"github.com/4lcyon3/ezparking/internal/domain/ports"
+	"github.com/4lcyon3/ezparking/internal/domain/pricing"
+	"github.com/4lcyon3/ezparking/internal/domain/stay"
+	"github.com/4lcyon3/ezparking/internal/domain/tariff"
+	"github.com/4lcyon3/ezparking/internal/domain/vehicle"
+)
+
+type Deps struct {
+	Stays        ports.StayRepository
+	Types        ports.VehicleTypeRepository
+	Tariffs      ports.TariffRepository
+	Installation ports.InstallationRepository
+	Audit        ports.AuditWriter
+	Tx           ports.Tx
+	Clock        ports.Clock
+	Blacklist    ports.BlacklistChecker // nil hasta la Fase 5
+}
+
+type Service struct{ d Deps }
+
+func New(d Deps) *Service { return &Service{d: d} }
+
+type RegisterInput struct {
+	VehicleTypeID    int64
+	Plate            string
+	Description      string
+	SchemeID         int64
+	Quantity         int
+	Operator         string
+	AllowBlacklisted bool // confirmación explícita tras la advertencia
+}
+
+type EditInput struct {
+	StayID           int64
+	VehicleTypeID    int64
+	Plate            string
+	Description      string
+	SchemeID         int64
+	Quantity         int
+	Operator         string
+	AllowBlacklisted bool
+}
+
+type Preview struct {
+	Plate           vehicle.Plate
+	RequiresPlate   bool
+	SchemeName      string
+	Unit            tariff.SchemeUnit
+	Quantity        int
+	HasCoverage     bool
+	CoverageUntil   time.Time
+	CoverageMinutes int
+	ContractedMinor int64
+	Currency        money.CurrencyCode
+}
+
+type plan struct {
+	scheme   *tariff.Scheme
+	version  *tariff.Version
+	quantity int
+	coverage time.Time
+	hasCover bool
+	snapshot string
+}
+
+func (s *Service) Register(ctx context.Context, in RegisterInput) (*stay.Stay, error) {
+	now := s.d.Clock.Now().UTC()
+
+	prof, err := s.d.Installation.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	vt, plate, err := s.checkVehicle(ctx, in.VehicleTypeID, in.Plate, 0)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkBlacklist(ctx, plate, in.AllowBlacklisted); err != nil {
+		return nil, err
+	}
+	p, err := s.plan(ctx, in.SchemeID, vt.ID, in.Quantity, now, prof.Location())
+	if err != nil {
+		return nil, err
+	}
+
+	var created *stay.Stay
+	err = s.d.Tx.Within(ctx, func(c context.Context) error {
+		n, err := s.d.Stays.NextTicketNumber(c)
+		if err != nil {
+			return err
+		}
+		st := &stay.Stay{
+			TicketCode:         stay.TicketCode(n),
+			VehicleTypeID:      vt.ID,
+			Plate:              plate,
+			Description:        strings.TrimSpace(in.Description),
+			EntryAt:            now,
+			TariffVersionID:    p.version.ID,
+			QuantityContracted: p.quantity,
+			CoverageUntil:      p.coverage,
+			TariffSnapshotJSON: p.snapshot,
+			Occupancy:          stay.OccupancyInside,
+			Financial:          stay.FinancialPending,
+			Incident:           stay.IncidentNone,
+			Operator:           strings.TrimSpace(in.Operator),
+		}
+		if err := s.d.Stays.Insert(c, st); err != nil {
+			return err
+		}
+		if err := s.d.Audit.Write(c, ports.AuditEntry{
+			Timestamp: now, Operator: st.Operator, Operation: "INGRESO",
+			Entity: "stays", EntityID: st.ID, AfterJSON: encode(stayAudit(st)),
+			Description: "Ingreso " + st.TicketCode,
+		}); err != nil {
+			return err
+		}
+		created = st
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return created, nil
+}
+
+// Edit permite cambiar placa, tipo, descripción y tarifa ANTES del cobro.
+// La hora de ingreso es inmutable (§3.2) y la cobertura se recalcula desde ella.
+func (s *Service) Edit(ctx context.Context, in EditInput) (*stay.Stay, error) {
+	cur, err := s.d.Stays.GetByID(ctx, in.StayID)
+	if err != nil {
+		return nil, err
+	}
+	if cur.Financial != stay.FinancialPending {
+		return nil, domain.ErrStayAlreadyPaid
+	}
+	prof, err := s.d.Installation.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	vt, plate, err := s.checkVehicle(ctx, in.VehicleTypeID, in.Plate, cur.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkBlacklist(ctx, plate, in.AllowBlacklisted); err != nil {
+		return nil, err
+	}
+	p, err := s.plan(ctx, in.SchemeID, vt.ID, in.Quantity, cur.EntryAt, prof.Location())
+	if err != nil {
+		return nil, err
+	}
+
+	before := stayAudit(cur)
+	updated := *cur
+	updated.VehicleTypeID = vt.ID
+	updated.Plate = plate
+	updated.Description = strings.TrimSpace(in.Description)
+	updated.TariffVersionID = p.version.ID
+	updated.QuantityContracted = p.quantity
+	updated.CoverageUntil = p.coverage
+	updated.TariffSnapshotJSON = p.snapshot
+
+	now := s.d.Clock.Now().UTC()
+	operator := strings.TrimSpace(in.Operator)
+	err = s.d.Tx.Within(ctx, func(c context.Context) error {
+		if err := s.d.Stays.UpdateDetails(c, &updated); err != nil {
+			return err
+		}
+		return s.d.Audit.Write(c, ports.AuditEntry{
+			Timestamp: now, Operator: operator, Operation: "EDICION_VEHICULO",
+			Entity: "stays", EntityID: cur.ID,
+			BeforeJSON: encode(before), AfterJSON: encode(stayAudit(&updated)),
+			Description: "Edición de " + cur.TicketCode,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &updated, nil
+}
+
+// Preview muestra al trabajador qué está vendiendo ANTES de confirmar:
+// hasta cuándo llega la cobertura y cuánto cuesta lo contratado.
+func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error) {
+	now := s.d.Clock.Now().UTC()
+	prof, err := s.d.Installation.Get(ctx)
+	if err != nil {
+		return Preview{}, err
+	}
+	vt, err := s.d.Types.Get(ctx, in.VehicleTypeID)
+	if err != nil {
+		return Preview{}, err
+	}
+	p, err := s.plan(ctx, in.SchemeID, vt.ID, in.Quantity, now, prof.Location())
+	if err != nil {
+		return Preview{}, err
+	}
+
+	out := Preview{
+		Plate: vehicle.Normalize(in.Plate), RequiresPlate: vt.RequiresPlate,
+		SchemeName: p.scheme.Name, Unit: p.scheme.Unit, Quantity: p.quantity,
+		HasCoverage: p.hasCover, CoverageUntil: p.coverage, Currency: prof.Currency,
+	}
+	if p.hasCover {
+		out.CoverageMinutes = int(p.coverage.Sub(now).Minutes())
+		// Reutilizamos el motor: nada de duplicar la lógica de precios aquí.
+		r, err := pricing.Calculate(pricing.Input{
+			EntryAt: now, CutoffAt: p.coverage, Location: prof.Location(),
+			Quantity: p.quantity, Tiers: p.version.Tiers,
+		})
+		if err != nil {
+			return Preview{}, err
+		}
+		out.ContractedMinor = r.TotalMinor
+	}
+	return out, nil
+}
+
+func (s *Service) List(ctx context.Context, f stay.Filter) (stay.Page, error) {
+	return s.d.Stays.List(ctx, f)
+}
+
+func (s *Service) Get(ctx context.Context, id int64) (*stay.Stay, error) {
+	return s.d.Stays.GetByID(ctx, id)
+}
+
+func (s *Service) checkVehicle(ctx context.Context, typeID int64, raw string, selfID int64) (*vehicle.Type, vehicle.Plate, error) {
+	vt, err := s.d.Types.Get(ctx, typeID)
+	if err != nil {
+		return nil, "", err
+	}
+	if !vt.Active {
+		return nil, "", domain.ErrVehicleTypeInactive
+	}
+	plate := vehicle.Normalize(raw)
+	if !plate.Valid() {
+		return nil, "", domain.ErrPlateInvalid
+	}
+	if vt.RequiresPlate && plate == "" {
+		return nil, "", domain.ErrPlateRequired
+	}
+	if plate != "" {
+		active, err := s.d.Stays.GetActiveByPlate(ctx, plate)
+		if err != nil {
+			return nil, "", err
+		}
+		if active != nil && active.ID != selfID {
+			return nil, "", domain.ErrPlateDuplicate
+		}
+	}
+	return vt, plate, nil
+}
+
+func (s *Service) checkBlacklist(ctx context.Context, plate vehicle.Plate, allowed bool) error {
+	if s.d.Blacklist == nil || plate == "" || allowed {
+		return nil
+	}
+	reason, found, err := s.d.Blacklist.Lookup(ctx, plate)
+	if err != nil {
+		return err
+	}
+	if found {
+		return &BlacklistWarning{Plate: string(plate), Reason: reason}
+	}
+	return nil
+}
+
+func (s *Service) plan(ctx context.Context, schemeID, typeID int64, qty int, entry time.Time, loc *time.Location) (plan, error) {
+	sc, err := s.d.Tariffs.SchemeByID(ctx, schemeID)
+	if err != nil {
+		return plan{}, err
+	}
+	if !sc.Active {
+		return plan{}, domain.ErrTariffSchemeInactive
+	}
+	if sc.VehicleTypeID != 0 && sc.VehicleTypeID != typeID {
+		return plan{}, domain.ErrTariffTypeMismatch
+	}
+	v, err := s.d.Tariffs.LatestVersion(ctx, sc.ID)
+	if err != nil {
+		return plan{}, err
+	}
+	if qty < 1 || !sc.AllowsQuantity {
+		qty = 1
+	}
+	coverage, has, err := pricing.Coverage(entry, v.Tiers, qty, loc)
+	if err != nil {
+		return plan{}, err
+	}
+	if !has {
+		coverage = entry // tarifa por unidad: no hay periodo contratado
+	}
+	snap, err := tariff.NewSnapshot(sc, v, entry).JSON()
+	if err != nil {
+		return plan{}, err
+	}
+	return plan{scheme: sc, version: v, quantity: qty, coverage: coverage, hasCover: has, snapshot: snap}, nil
+}
+
+func stayAudit(s *stay.Stay) map[string]any {
+	return map[string]any{
+		"ticket": s.TicketCode, "placa": string(s.Plate), "tipo_id": s.VehicleTypeID,
+		"entrada_utc":       s.EntryAt.UTC().Format(time.RFC3339),
+		"tarifa_version_id": s.TariffVersionID, "cantidad": s.QuantityContracted,
+		"cobertura_utc": s.CoverageUntil.UTC().Format(time.RFC3339),
+		"ocupacion":     string(s.Occupancy), "financiero": string(s.Financial),
+	}
+}
+
+func encode(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}

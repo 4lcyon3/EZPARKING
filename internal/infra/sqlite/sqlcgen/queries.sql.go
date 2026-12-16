@@ -608,3 +608,37 @@ func (q *Queries) NextTicketNumber(ctx context.Context) (int64, error) {
 	err := row.Scan(&column_1)
 	return column_1, err
 }
+
+const updateStayDetails = `-- name: UpdateStayDetails :execrows
+UPDATE stays SET placa_norm = ?, descripcion = ?, vehicle_type_id = ?, tariff_version_id = ?,
+  cantidad_contratada = ?, cobertura_hasta_utc = ?, tariff_snapshot_json = ?
+WHERE id = ? AND financiero = 'PENDIENTE'
+`
+
+type UpdateStayDetailsParams struct {
+	PlacaNorm          sql.NullString `json:"placa_norm"`
+	Descripcion        sql.NullString `json:"descripcion"`
+	VehicleTypeID      int64          `json:"vehicle_type_id"`
+	TariffVersionID    int64          `json:"tariff_version_id"`
+	CantidadContratada int64          `json:"cantidad_contratada"`
+	CoberturaHastaUtc  string         `json:"cobertura_hasta_utc"`
+	TariffSnapshotJson string         `json:"tariff_snapshot_json"`
+	ID                 int64          `json:"id"`
+}
+
+func (q *Queries) UpdateStayDetails(ctx context.Context, arg UpdateStayDetailsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateStayDetails,
+		arg.PlacaNorm,
+		arg.Descripcion,
+		arg.VehicleTypeID,
+		arg.TariffVersionID,
+		arg.CantidadContratada,
+		arg.CoberturaHastaUtc,
+		arg.TariffSnapshotJson,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

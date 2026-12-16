@@ -181,3 +181,30 @@ func toStay(row sqlcgen.Stay) (*stay.Stay, error) {
 	}
 	return s, nil
 }
+
+func (r *StayRepo) NextTicketNumber(ctx context.Context) (int64, error) {
+	return sqlcgen.New(dbtx(ctx, r.db)).NextTicketNumber(ctx)
+}
+
+func (r *StayRepo) UpdateDetails(ctx context.Context, s *stay.Stay) error {
+	n, err := sqlcgen.New(dbtx(ctx, r.db)).UpdateStayDetails(ctx, sqlcgen.UpdateStayDetailsParams{
+		PlacaNorm:          nullPlate(s.Plate),
+		Descripcion:        nullString(s.Description),
+		VehicleTypeID:      s.VehicleTypeID,
+		TariffVersionID:    s.TariffVersionID,
+		CantidadContratada: int64(s.QuantityContracted),
+		CoberturaHastaUtc:  formatTime(s.CoverageUntil),
+		TariffSnapshotJson: s.TariffSnapshotJSON,
+		ID:                 s.ID,
+	})
+	if err != nil {
+		return mapConstraintError(err)
+	}
+	if n == 0 {
+		if _, e := r.GetByID(ctx, s.ID); e != nil {
+			return e
+		}
+		return domain.ErrStayAlreadyPaid
+	}
+	return nil
+}

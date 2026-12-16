@@ -88,3 +88,8 @@ SELECT * FROM installation_profile WHERE id = 1;
 
 -- name: NextTicketNumber :one
 SELECT CAST(COALESCE(MAX(id), 0) + 1 AS INTEGER) FROM stays;
+
+-- name: UpdateStayDetails :execrows
+UPDATE stays SET placa_norm = ?, descripcion = ?, vehicle_type_id = ?, tariff_version_id = ?,
+  cantidad_contratada = ?, cobertura_hasta_utc = ?, tariff_snapshot_json = ?
+WHERE id = ? AND financiero = 'PENDIENTE';

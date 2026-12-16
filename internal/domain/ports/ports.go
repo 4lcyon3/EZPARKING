@@ -22,6 +22,8 @@ type StayRepository interface {
 	MarkOut(ctx context.Context, id int64, exitAt time.Time) error
 	MarkReopened(ctx context.Context, id int64) error
 	CountInside(ctx context.Context) (int, error)
+	NextTicketNumber(ctx context.Context) (int64, error)
+	UpdateDetails(ctx context.Context, s *stay.Stay) error
 }
 
 type TariffRepository interface {
@@ -70,4 +72,8 @@ type VehicleTypeRepository interface {
 
 type InstallationRepository interface {
 	Get(ctx context.Context) (installation.Profile, error)
+}
+
+type BlacklistChecker interface {
+	Lookup(ctx context.Context, plate vehicle.Plate) (reason string, found bool, err error)
 }

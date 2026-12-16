@@ -23,4 +23,7 @@ var (
 	ErrNoInstallationProfile  = errors.New("falta el perfil de la instalación")
 	ErrPlateRequired          = errors.New("este tipo de vehículo requiere placa")
 	ErrVehicleTypeInactive    = errors.New("el tipo de vehículo está deshabilitado")
+	ErrPlateInvalid           = errors.New("la placa contiene caracteres no válidos")
+	ErrTariffSchemeInactive   = errors.New("la tarifa está deshabilitada")
+	ErrTariffTypeMismatch     = errors.New("la tarifa no corresponde a este tipo de vehículo")
 )

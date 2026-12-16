@@ -35,6 +35,7 @@ type Querier interface {
 	MarkStayPaidAndOut(ctx context.Context, arg MarkStayPaidAndOutParams) (int64, error)
 	MarkStayReopened(ctx context.Context, id int64) (int64, error)
 	NextTicketNumber(ctx context.Context) (int64, error)
+	UpdateStayDetails(ctx context.Context, arg UpdateStayDetailsParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

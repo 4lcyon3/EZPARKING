@@ -2,6 +2,7 @@
 package stay
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/4lcyon3/ezparking/internal/domain/money"
@@ -88,3 +89,7 @@ type Balance struct {
 	OpenCount      int
 	TheftsCount    int
 }
+
+// TicketCode formatea el correlativo visible del ticket. Los vehículos sin
+// placa se identifican por este código, no por la matrícula.
+func TicketCode(n int64) string { return fmt.Sprintf("T-%06d", n) }

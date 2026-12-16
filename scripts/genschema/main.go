@@ -26,7 +26,7 @@ func main() {
 	// sintaxis BEGIN...END rompe el parser.
 	rows, err := db.QueryContext(ctx, `
 		SELECT type, name, sql FROM sqlite_master
-		WHERE sql IS NOT NULL AND name NOT LIKE 'goose_%'
+		WHERE sql IS NOT NULL AND name NOT LIKE 'goose_%' AND name NOT LIKE 'sqlite_%'
 		  AND type IN ('table','index','view')
 		ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, name`)
 	must(err)

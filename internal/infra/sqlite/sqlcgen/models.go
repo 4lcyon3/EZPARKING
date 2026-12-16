@@ -114,11 +114,6 @@ type Setting struct {
 	ActualizadoUtc string `json:"actualizado_utc"`
 }
 
-type SqliteSequence struct {
-	Name interface{} `json:"name"`
-	Seq  interface{} `json:"seq"`
-}
-
 type Stay struct {
 	ID                 int64          `json:"id"`
 	TicketCode         string         `json:"ticket_code"`

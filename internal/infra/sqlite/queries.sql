@@ -61,3 +61,9 @@ SELECT * FROM tariff_scheme_versions WHERE id = ?;
 
 -- name: ListTariffTiersByVersion :many
 SELECT * FROM tariff_tiers WHERE version_id = ? ORDER BY orden;
+
+-- name: GetPaymentByID :one
+SELECT * FROM payments WHERE id = ?;
+
+-- name: ListPaymentPenalties :many
+SELECT * FROM payment_penalties WHERE payment_id = ? ORDER BY id;

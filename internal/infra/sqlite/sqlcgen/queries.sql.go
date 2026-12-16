@@ -88,6 +88,34 @@ func (q *Queries) GetActiveStayByPlate(ctx context.Context, placaNorm sql.NullSt
 	return i, err
 }
 
+const getPaymentByID = `-- name: GetPaymentByID :one
+SELECT id, stay_id, tipo, anula_payment_id, idempotency_key, anulado, hora_corte_utc, currency_code, tarifa_minor, penalidades_minor, total_minor, method_id, referencia, desglose_json, motivo_anulacion, operador FROM payments WHERE id = ?
+`
+
+func (q *Queries) GetPaymentByID(ctx context.Context, id int64) (Payment, error) {
+	row := q.db.QueryRowContext(ctx, getPaymentByID, id)
+	var i Payment
+	err := row.Scan(
+		&i.ID,
+		&i.StayID,
+		&i.Tipo,
+		&i.AnulaPaymentID,
+		&i.IdempotencyKey,
+		&i.Anulado,
+		&i.HoraCorteUtc,
+		&i.CurrencyCode,
+		&i.TarifaMinor,
+		&i.PenalidadesMinor,
+		&i.TotalMinor,
+		&i.MethodID,
+		&i.Referencia,
+		&i.DesgloseJson,
+		&i.MotivoAnulacion,
+		&i.Operador,
+	)
+	return i, err
+}
+
 const getStayByID = `-- name: GetStayByID :one
 SELECT id, ticket_code, vehicle_type_id, placa_norm, descripcion, entrada_utc, tariff_version_id, cantidad_contratada, cobertura_hasta_utc, tariff_snapshot_json, ocupacion, financiero, incidencia, salida_fisica_utc, salida_modo, operador FROM stays WHERE id = ?
 `
@@ -278,6 +306,39 @@ func (q *Queries) InsertStay(ctx context.Context, arg InsertStayParams) (int64, 
 		return 0, err
 	}
 	return result.LastInsertId()
+}
+
+const listPaymentPenalties = `-- name: ListPaymentPenalties :many
+SELECT id, payment_id, penalty_id, nombre_snapshot, monto_minor FROM payment_penalties WHERE payment_id = ? ORDER BY id
+`
+
+func (q *Queries) ListPaymentPenalties(ctx context.Context, paymentID int64) ([]PaymentPenalty, error) {
+	rows, err := q.db.QueryContext(ctx, listPaymentPenalties, paymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaymentPenalty
+	for rows.Next() {
+		var i PaymentPenalty
+		if err := rows.Scan(
+			&i.ID,
+			&i.PaymentID,
+			&i.PenaltyID,
+			&i.NombreSnapshot,
+			&i.MontoMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listTariffTiersByVersion = `-- name: ListTariffTiersByVersion :many

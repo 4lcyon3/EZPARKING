@@ -61,8 +61,6 @@ CREATE TABLE settings(
   clave TEXT PRIMARY KEY, valor_json TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 1, actualizado_utc TEXT NOT NULL);
 
-CREATE TABLE sqlite_sequence(name,seq);
-
 CREATE TABLE stays(
   id INTEGER PRIMARY KEY, ticket_code TEXT NOT NULL UNIQUE,
   vehicle_type_id INTEGER NOT NULL REFERENCES vehicle_types(id),

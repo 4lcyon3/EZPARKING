@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/4lcyon3/ezparking/internal/domain/installation"
 	"github.com/4lcyon3/ezparking/internal/domain/payment"
 	"github.com/4lcyon3/ezparking/internal/domain/stay"
 	"github.com/4lcyon3/ezparking/internal/domain/tariff"
@@ -25,6 +26,9 @@ type StayRepository interface {
 
 type TariffRepository interface {
 	VersionByID(ctx context.Context, id int64) (*tariff.Version, error)
+	ListSchemes(ctx context.Context) ([]tariff.Scheme, error)
+	SchemeByID(ctx context.Context, id int64) (*tariff.Scheme, error)
+	LatestVersion(ctx context.Context, schemeID int64) (*tariff.Version, error)
 }
 
 type PaymentRepository interface {
@@ -57,4 +61,13 @@ type Tx interface {
 
 type Clock interface {
 	Now() time.Time
+}
+
+type VehicleTypeRepository interface {
+	List(ctx context.Context) ([]vehicle.Type, error)
+	Get(ctx context.Context, id int64) (*vehicle.Type, error)
+}
+
+type InstallationRepository interface {
+	Get(ctx context.Context) (installation.Profile, error)
 }

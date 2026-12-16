@@ -26,15 +26,65 @@ func (r *TariffRepo) VersionByID(ctx context.Context, id int64) (*tariff.Version
 	if err != nil {
 		return nil, err
 	}
+	return r.buildVersion(ctx, q, row)
+}
+
+func (r *TariffRepo) LatestVersion(ctx context.Context, schemeID int64) (*tariff.Version, error) {
+	q := sqlcgen.New(dbtx(ctx, r.db))
+	row, err := q.LatestTariffVersion(ctx, schemeID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, domain.ErrTariffVersionInvalid
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.buildVersion(ctx, q, row)
+}
+
+func (r *TariffRepo) ListSchemes(ctx context.Context) ([]tariff.Scheme, error) {
+	rows, err := sqlcgen.New(dbtx(ctx, r.db)).ListTariffSchemes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]tariff.Scheme, 0, len(rows))
+	for _, s := range rows {
+		out = append(out, toScheme(s))
+	}
+	return out, nil
+}
+
+func (r *TariffRepo) SchemeByID(ctx context.Context, id int64) (*tariff.Scheme, error) {
+	row, err := sqlcgen.New(dbtx(ctx, r.db)).GetTariffScheme(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, domain.ErrTariffSchemeNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	s := toScheme(row)
+	return &s, nil
+}
+
+func toScheme(row sqlcgen.TariffScheme) tariff.Scheme {
+	return tariff.Scheme{
+		ID:             row.ID,
+		Name:           row.NombreLibre,
+		VehicleTypeID:  row.VehicleTypeID.Int64,
+		Unit:           tariff.SchemeUnit(row.UnidadContratacion),
+		AllowsQuantity: row.PermiteCantidad != 0,
+		Active:         row.Activo != 0,
+	}
+}
+
+func (r *TariffRepo) buildVersion(ctx context.Context, q *sqlcgen.Queries, row sqlcgen.TariffSchemeVersion) (*tariff.Version, error) {
 	published, err := parseTime(row.PublicadoUtc)
 	if err != nil {
 		return nil, err
 	}
-	tiers, err := q.ListTariffTiersByVersion(ctx, id)
+	tiers, err := q.ListTariffTiersByVersion(ctx, row.ID)
 	if err != nil {
 		return nil, err
 	}
-
 	v := &tariff.Version{ID: row.ID, SchemeID: row.SchemeID, Version: int(row.Version), Published: published}
 	for _, t := range tiers {
 		v.Tiers = append(v.Tiers, tariff.Tier{

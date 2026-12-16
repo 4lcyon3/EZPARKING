@@ -67,3 +67,24 @@ SELECT * FROM payments WHERE id = ?;
 
 -- name: ListPaymentPenalties :many
 SELECT * FROM payment_penalties WHERE payment_id = ? ORDER BY id;
+
+-- name: ListVehicleTypes :many
+SELECT * FROM vehicle_types ORDER BY nombre;
+
+-- name: GetVehicleType :one
+SELECT * FROM vehicle_types WHERE id = ?;
+
+-- name: ListTariffSchemes :many
+SELECT * FROM tariff_schemes WHERE activo = 1 ORDER BY nombre_libre;
+
+-- name: GetTariffScheme :one
+SELECT * FROM tariff_schemes WHERE id = ?;
+
+-- name: LatestTariffVersion :one
+SELECT * FROM tariff_scheme_versions WHERE scheme_id = ? ORDER BY version DESC LIMIT 1;
+
+-- name: GetInstallationProfile :one
+SELECT * FROM installation_profile WHERE id = 1;
+
+-- name: NextTicketNumber :one
+SELECT CAST(COALESCE(MAX(id), 0) + 1 AS INTEGER) FROM stays;

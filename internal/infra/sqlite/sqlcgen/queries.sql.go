@@ -88,6 +88,26 @@ func (q *Queries) GetActiveStayByPlate(ctx context.Context, placaNorm sql.NullSt
 	return i, err
 }
 
+const getInstallationProfile = `-- name: GetInstallationProfile :one
+SELECT id, currency_code, minor_digits, pais, timezone, idioma, onboarding_completado, creado_utc FROM installation_profile WHERE id = 1
+`
+
+func (q *Queries) GetInstallationProfile(ctx context.Context) (InstallationProfile, error) {
+	row := q.db.QueryRowContext(ctx, getInstallationProfile)
+	var i InstallationProfile
+	err := row.Scan(
+		&i.ID,
+		&i.CurrencyCode,
+		&i.MinorDigits,
+		&i.Pais,
+		&i.Timezone,
+		&i.Idioma,
+		&i.OnboardingCompletado,
+		&i.CreadoUtc,
+	)
+	return i, err
+}
+
 const getPaymentByID = `-- name: GetPaymentByID :one
 SELECT id, stay_id, tipo, anula_payment_id, idempotency_key, anulado, hora_corte_utc, currency_code, tarifa_minor, penalidades_minor, total_minor, method_id, referencia, desglose_json, motivo_anulacion, operador FROM payments WHERE id = ?
 `
@@ -144,6 +164,25 @@ func (q *Queries) GetStayByID(ctx context.Context, id int64) (Stay, error) {
 	return i, err
 }
 
+const getTariffScheme = `-- name: GetTariffScheme :one
+SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc FROM tariff_schemes WHERE id = ?
+`
+
+func (q *Queries) GetTariffScheme(ctx context.Context, id int64) (TariffScheme, error) {
+	row := q.db.QueryRowContext(ctx, getTariffScheme, id)
+	var i TariffScheme
+	err := row.Scan(
+		&i.ID,
+		&i.NombreLibre,
+		&i.VehicleTypeID,
+		&i.UnidadContratacion,
+		&i.PermiteCantidad,
+		&i.Activo,
+		&i.CreadoUtc,
+	)
+	return i, err
+}
+
 const getTariffVersion = `-- name: GetTariffVersion :one
 SELECT id, scheme_id, version, publicado_utc FROM tariff_scheme_versions WHERE id = ?
 `
@@ -156,6 +195,24 @@ func (q *Queries) GetTariffVersion(ctx context.Context, id int64) (TariffSchemeV
 		&i.SchemeID,
 		&i.Version,
 		&i.PublicadoUtc,
+	)
+	return i, err
+}
+
+const getVehicleType = `-- name: GetVehicleType :one
+SELECT id, nombre, icono_key, requiere_placa, activo, creado_utc FROM vehicle_types WHERE id = ?
+`
+
+func (q *Queries) GetVehicleType(ctx context.Context, id int64) (VehicleType, error) {
+	row := q.db.QueryRowContext(ctx, getVehicleType, id)
+	var i VehicleType
+	err := row.Scan(
+		&i.ID,
+		&i.Nombre,
+		&i.IconoKey,
+		&i.RequierePlaca,
+		&i.Activo,
+		&i.CreadoUtc,
 	)
 	return i, err
 }
@@ -308,6 +365,22 @@ func (q *Queries) InsertStay(ctx context.Context, arg InsertStayParams) (int64, 
 	return result.LastInsertId()
 }
 
+const latestTariffVersion = `-- name: LatestTariffVersion :one
+SELECT id, scheme_id, version, publicado_utc FROM tariff_scheme_versions WHERE scheme_id = ? ORDER BY version DESC LIMIT 1
+`
+
+func (q *Queries) LatestTariffVersion(ctx context.Context, schemeID int64) (TariffSchemeVersion, error) {
+	row := q.db.QueryRowContext(ctx, latestTariffVersion, schemeID)
+	var i TariffSchemeVersion
+	err := row.Scan(
+		&i.ID,
+		&i.SchemeID,
+		&i.Version,
+		&i.PublicadoUtc,
+	)
+	return i, err
+}
+
 const listPaymentPenalties = `-- name: ListPaymentPenalties :many
 SELECT id, payment_id, penalty_id, nombre_snapshot, monto_minor FROM payment_penalties WHERE payment_id = ? ORDER BY id
 `
@@ -327,6 +400,41 @@ func (q *Queries) ListPaymentPenalties(ctx context.Context, paymentID int64) ([]
 			&i.PenaltyID,
 			&i.NombreSnapshot,
 			&i.MontoMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTariffSchemes = `-- name: ListTariffSchemes :many
+SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc FROM tariff_schemes WHERE activo = 1 ORDER BY nombre_libre
+`
+
+func (q *Queries) ListTariffSchemes(ctx context.Context) ([]TariffScheme, error) {
+	rows, err := q.db.QueryContext(ctx, listTariffSchemes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TariffScheme
+	for rows.Next() {
+		var i TariffScheme
+		if err := rows.Scan(
+			&i.ID,
+			&i.NombreLibre,
+			&i.VehicleTypeID,
+			&i.UnidadContratacion,
+			&i.PermiteCantidad,
+			&i.Activo,
+			&i.CreadoUtc,
 		); err != nil {
 			return nil, err
 		}
@@ -367,6 +475,40 @@ func (q *Queries) ListTariffTiersByVersion(ctx context.Context, versionID int64)
 			&i.UnidadMinutos,
 			&i.PrecioMinor,
 			&i.PoliticaFraccion,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVehicleTypes = `-- name: ListVehicleTypes :many
+SELECT id, nombre, icono_key, requiere_placa, activo, creado_utc FROM vehicle_types ORDER BY nombre
+`
+
+func (q *Queries) ListVehicleTypes(ctx context.Context) ([]VehicleType, error) {
+	rows, err := q.db.QueryContext(ctx, listVehicleTypes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VehicleType
+	for rows.Next() {
+		var i VehicleType
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nombre,
+			&i.IconoKey,
+			&i.RequierePlaca,
+			&i.Activo,
+			&i.CreadoUtc,
 		); err != nil {
 			return nil, err
 		}
@@ -454,4 +596,15 @@ func (q *Queries) MarkStayReopened(ctx context.Context, id int64) (int64, error)
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const nextTicketNumber = `-- name: NextTicketNumber :one
+SELECT CAST(COALESCE(MAX(id), 0) + 1 AS INTEGER) FROM stays
+`
+
+func (q *Queries) NextTicketNumber(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, nextTicketNumber)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }

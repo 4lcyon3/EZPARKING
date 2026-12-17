@@ -41,6 +41,10 @@ func (r *StayRepo) List(ctx context.Context, f stay.Filter) (stay.Page, error) {
 		cond = append(cond, "entrada_utc < ?")
 		args = append(args, formatTime(*f.Until))
 	}
+	if f.Financial != nil {
+		cond = append(cond, "financiero = ?")
+		args = append(args, string(*f.Financial))
+	}
 
 	where := ""
 	if len(cond) > 0 {
@@ -67,8 +71,21 @@ func (r *StayRepo) List(ctx context.Context, f stay.Filter) (stay.Page, error) {
 	}
 
 	// Los vehículos dentro siempre primero, luego los más recientes.
-	query := "SELECT " + stayColumns + " FROM stays" + where +
-		" ORDER BY CASE WHEN ocupacion = 'DENTRO' THEN 0 ELSE 1 END, entrada_utc DESC, id DESC LIMIT ? OFFSET ?"
+	col, ok := sortColumns[f.SortBy]
+	dir := "ASC"
+	if f.SortBy == "" {
+		col, ok, dir = "entrada_utc", true, "DESC"
+	} else if f.SortDesc {
+		dir = "DESC"
+	}
+	if !ok {
+		col, dir = "entrada_utc", "DESC"
+	}
+
+	// Los vehículos dentro siempre primero (§3.2); el orden elegido actúa
+	// dentro de cada grupo, no lo rompe.
+	order := " ORDER BY CASE WHEN ocupacion = 'DENTRO' THEN 0 ELSE 1 END, " + col + " " + dir + ", id DESC"
+	query := "SELECT " + stayColumns + " FROM stays" + where + order + " LIMIT ? OFFSET ?"
 
 	rows, err := db.QueryContext(ctx, query, append(args, limit, offset)...)
 	if err != nil {
@@ -101,3 +118,10 @@ func scanStay(sc interface{ Scan(...any) error }) (sqlcgen.Stay, error) {
 }
 
 var _ = sql.NullString{}
+
+var sortColumns = map[string]string{
+	"tipo":    "vehicle_type_id",
+	"placa":   "placa_norm",
+	"ingreso": "entrada_utc",
+	"estado":  "ocupacion",
+}

@@ -55,10 +55,18 @@ func Start(ctx context.Context) (*Runtime, error) {
 		closeLog()
 		return nil, fmt.Errorf("base de datos: %w", err)
 	}
+	if err := sqlite.Seed(ctx, db); err != nil {
+		closeLog()
+		db.Close()
+		return nil, fmt.Errorf("catálogo inicial: %w", err)
+	}
 
 	rt := &Runtime{DB: db, Logger: logger, DataDir: dataDir,
 		BackupDir: backupDir, DBPath: dbPath, closeLog: closeLog}
 	logger.Info("base de datos lista", "ruta", dbPath)
+	if err := logCatalog(ctx, db, logger); err != nil {
+		logger.Error("verificar catálogo", "error", err)
+	}
 
 	_, when, err := backup.Newest(backupDir)
 	if err != nil {
@@ -105,4 +113,24 @@ func newLogger(dir string) (*slog.Logger, func()) {
 	w := io.MultiWriter(os.Stderr, f)
 	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo})),
 		func() { f.Close() }
+}
+
+// logCatalog deja constancia del estado del catálogo en cada arranque.
+// Un catálogo vacío es un fallo silencioso Costoso de diagnosticar sin esto.
+func logCatalog(ctx context.Context, db *sql.DB, logger *slog.Logger) error {
+	counts := map[string]int{}
+	for _, table := range []string{"vehicle_types", "tariff_schemes", "payment_methods", "installation_profile"} {
+		var n int
+		// Nombres de tabla fijos del código, nunca entrada del usuario.
+		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table).Scan(&n); err != nil {
+			return err
+		}
+		counts[table] = n
+	}
+	logger.Info("catálogo verificado",
+		"tipos", counts["vehicle_types"],
+		"tarifas", counts["tariff_schemes"],
+		"metodos_pago", counts["payment_methods"],
+		"perfil", counts["installation_profile"])
+	return nil
 }

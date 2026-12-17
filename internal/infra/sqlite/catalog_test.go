@@ -4,7 +4,9 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/4lcyon3/ezparking/internal/domain/stay"
 	"github.com/4lcyon3/ezparking/internal/infra/sqlite"
 )
 
@@ -79,5 +81,36 @@ func TestEstanciasNoSeEliminan(t *testing.T) {
 	db := openTestDB(t)
 	if _, err := db.ExecContext(ctx, "DELETE FROM stays WHERE id = 1"); err == nil {
 		t.Fatal("se esperaba rechazo del borrado de una estancia")
+	}
+}
+
+func TestOrdenPorColumna(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	repo := sqlite.NewStayRepo(db)
+
+	if _, err := db.ExecContext(ctx, insertStay,
+		9, "T-9001", 1, "AAA000", "2026-11-30T14:00:00Z", 1, "2026-11-30T16:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+
+	page, err := repo.List(ctx, stay.Filter{SortBy: "placa", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) < 2 || page.Items[0].Plate != "AAA000" {
+		t.Fatalf("orden por placa ascendente incorrecto: %+v", page.Items)
+	}
+
+	if err := repo.MarkPaid(ctx, 1, "MANUAL", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	paid := stay.FinancialPaid
+	page, err = repo.List(ctx, stay.Filter{Financial: &paid, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 1 || page.Items[0].ID != 1 {
+		t.Fatalf("filtro por estado financiero incorrecto: %+v", page)
 	}
 }

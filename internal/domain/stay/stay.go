@@ -75,6 +75,9 @@ type Filter struct {
 	Occupancy     *Occupancy
 	From, Until   *time.Time
 	Limit, Offset int
+	SortBy        string
+	SortDesc      bool
+	Financial     *Financial
 }
 
 // Balance es el agregado para el panel principal (un único establecimiento).

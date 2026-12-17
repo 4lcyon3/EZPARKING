@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	"github.com/4lcyon3/ezparking/internal/infra/bootstrap"
 	"github.com/4lcyon3/ezparking/internal/uiapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -39,18 +40,22 @@ func main() {
 		w.Focus()
 	}
 
+	ingressSvc := ingress.New(rt.IngressDeps())
+
 	app := application.New(application.Options{
 		Name:        "ezparking",
 		Description: "Gestión integral de estacionamientos · Genesys",
 		Services: []application.Service{
 			application.NewService(uiapi.NewAppInfoService(appVersion)),
 			application.NewService(uiapi.NewUIService(winRef)),
+			application.NewService(uiapi.NewVehicleService(ingressSvc)),
 		},
-		Assets:     application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
-		Flags:      map[string]any{"appVersion": appVersion, "vendor": "Genesys"},
-		Logger:     rt.Logger,
-		LogLevel:   slog.LevelWarn,
-		OnShutdown: rt.Shutdown,
+		MarshalError: uiapi.MarshalError,
+		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Flags:        map[string]any{"appVersion": appVersion, "vendor": "Genesys"},
+		Logger:       rt.Logger,
+		LogLevel:     slog.LevelWarn,
+		OnShutdown:   rt.Shutdown,
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               appID,
 			OnSecondInstanceLaunch: func(_ application.SecondInstanceData) { bringToFront() },

@@ -93,13 +93,12 @@ export function toAppError(e: unknown): AppError {
 
 export const api = {
   catalog: () => VehicleService.Catalog() as Promise<Catalog>,
-  list: (r: { plate: string; vehicleTypeId: number; onlyInside: boolean; limit: number; offset: number;
-    sortBy?: string; sortDesc?: boolean; financial?: string }) =>
-    VehicleService.List({ sortBy: "", sortDesc: false, financial: "", ...r }) as Promise<Page>,
-  preview: (r: RegisterReq) =>
-    VehicleService.Preview({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Preview>,
-  register: (r: RegisterReq) =>
-    VehicleService.Register({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
-  edit: (r: RegisterReq & { stayId: number }) =>
-    VehicleService.Edit({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
+  list: (r: {
+    plate: string; vehicleTypeId: number; onlyInside: boolean;
+    financial: string; sortBy: string; sortDesc: boolean;
+    limit: number; offset: number;
+  }) => VehicleService.List(r) as Promise<Page>,
+  preview: (r: RegisterReq) => VehicleService.Preview({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Preview>,
+  register: (r: RegisterReq) => VehicleService.Register({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
+  edit: (r: RegisterReq & { stayId: number }) => VehicleService.Edit({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
 };

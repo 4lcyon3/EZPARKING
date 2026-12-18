@@ -1,4 +1,7 @@
 import { VehicleService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
+import { toAppError, type AppError } from "../../lib/errors";
+
+export { toAppError, type AppError };
 
 export interface VehicleType {
   id: number;
@@ -71,26 +74,6 @@ export interface Preview {
   currency: string;
 }
 
-export interface AppError {
-  code: string;
-  message: string;
-  details?: Record<string, string>;
-}
-
-// toAppError mapea los errores de Go (serializados por MarshalError) a objetos
-// manipulables en TypeScript. Si el backend devuelve JSON, lo parsea; si no,
-// envuelve el mensaje en un objeto AppError genérico.
-export function toAppError(e: unknown): AppError {
-  const raw = e instanceof Error ? e.message : String(e);
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.code === "string") return parsed as AppError;
-  } catch {
-    /* el backend no siempre devuelve JSON válido */
-  }
-  return { code: "UNKNOWN", message: raw };
-}
-
 export const api = {
   catalog: () => VehicleService.Catalog() as Promise<Catalog>,
   list: (r: {
@@ -102,3 +85,5 @@ export const api = {
   register: (r: RegisterReq) => VehicleService.Register({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
   edit: (r: RegisterReq & { stayId: number }) => VehicleService.Edit({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
 };
+
+export type { AppError as VehicleAppError };

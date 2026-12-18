@@ -1,13 +1,16 @@
 package bootstrap
 
 import (
+	"github.com/4lcyon3/ezparking/internal/app/billing"
+	appblacklist "github.com/4lcyon3/ezparking/internal/app/blacklist"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
+	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
+	"github.com/4lcyon3/ezparking/internal/infra/security"
 	"github.com/4lcyon3/ezparking/internal/infra/sqlite"
 )
 
-// IngressDeps conecta los puertos del dominio con sus implementaciones reales.
-// Este es el único sitio donde dominio e infraestructura se conocen.
+// Estos métodos son el único punto donde el dominio y la infraestructura se conocen.
 func (r *Runtime) IngressDeps() ingress.Deps {
 	return ingress.Deps{
 		Stays:        sqlite.NewStayRepo(r.DB),
@@ -17,5 +20,39 @@ func (r *Runtime) IngressDeps() ingress.Deps {
 		Audit:        sqlite.NewAuditWriter(r.DB),
 		Tx:           sqlite.NewTxManager(r.DB),
 		Clock:        platform.SystemClock{},
+		Blacklist:    sqlite.NewBlacklistRepo(r.DB),
 	}
+}
+
+func (r *Runtime) BillingDeps() billing.Deps {
+	return billing.Deps{
+		Stays:        sqlite.NewStayRepo(r.DB),
+		Payments:     sqlite.NewPaymentRepo(r.DB),
+		Penalties:    sqlite.NewPenaltyRepo(r.DB),
+		Methods:      sqlite.NewPaymentMethodRepo(r.DB),
+		Settings:     sqlite.NewSettingsRepo(r.DB),
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Audit:        sqlite.NewAuditWriter(r.DB),
+		Tx:           sqlite.NewTxManager(r.DB),
+		Clock:        platform.SystemClock{},
+		Hasher:       security.PINHasher{},
+	}
+}
+
+func (r *Runtime) WithdrawalDeps() appwithdrawal.Deps {
+	return appwithdrawal.Deps{
+		Stays:        sqlite.NewStayRepo(r.DB),
+		Withdrawals:  sqlite.NewWithdrawalRepo(r.DB),
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Audit:        sqlite.NewAuditWriter(r.DB),
+		Tx:           sqlite.NewTxManager(r.DB),
+		Clock:        platform.SystemClock{},
+	}
+}
+func (r *Runtime) BlacklistDeps() *appblacklist.Service {
+	return appblacklist.New(
+		sqlite.NewBlacklistRepo(r.DB),
+		sqlite.NewAuditWriter(r.DB),
+		platform.SystemClock{},
+	)
 }

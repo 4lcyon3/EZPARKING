@@ -10,10 +10,14 @@ import (
 )
 
 type Querier interface {
+	CountBlacklist(ctx context.Context, arg CountBlacklistParams) (int64, error)
 	CountPaymentsByIdempotencyKey(ctx context.Context, idempotencyKey string) (int64, error)
 	CountStaysInside(ctx context.Context) (int64, error)
+	DeactivateBlacklist(ctx context.Context, placaNorm string) (int64, error)
 	GetActiveChargeByStay(ctx context.Context, stayID int64) (Payment, error)
 	GetActiveStayByPlate(ctx context.Context, placaNorm sql.NullString) (Stay, error)
+	GetActiveWithdrawalByStay(ctx context.Context, stayID int64) (Withdrawal, error)
+	GetBlacklistByPlate(ctx context.Context, placaNorm string) (Blacklist, error)
 	GetInstallationProfile(ctx context.Context) (InstallationProfile, error)
 	GetPaymentByID(ctx context.Context, id int64) (Payment, error)
 	GetStayByID(ctx context.Context, id int64) (Stay, error)
@@ -23,9 +27,16 @@ type Querier interface {
 	InsertPayment(ctx context.Context, arg InsertPaymentParams) (int64, error)
 	InsertPaymentPenalty(ctx context.Context, arg InsertPaymentPenaltyParams) error
 	InsertReversal(ctx context.Context, arg InsertReversalParams) (int64, error)
+	// Consultas de ezparking. Fuente unica para sqlc.
+	// Los nombres de consulta deben ser unicos: sqlc genera un metodo Go por nombre.
+	// El listado con filtros dinamicos y los UPDATE de retiro se escriben a mano en Go.
 	InsertStay(ctx context.Context, arg InsertStayParams) (int64, error)
+	InsertWithdrawal(ctx context.Context, arg InsertWithdrawalParams) (int64, error)
 	LatestTariffVersion(ctx context.Context, schemeID int64) (TariffSchemeVersion, error)
+	ListBlacklist(ctx context.Context, arg ListBlacklistParams) ([]Blacklist, error)
+	ListPaymentMethods(ctx context.Context) ([]PaymentMethod, error)
 	ListPaymentPenalties(ctx context.Context, paymentID int64) ([]PaymentPenalty, error)
+	ListPenalties(ctx context.Context) ([]Penalty, error)
 	ListTariffSchemes(ctx context.Context) ([]TariffScheme, error)
 	ListTariffTiersByVersion(ctx context.Context, versionID int64) ([]TariffTier, error)
 	ListVehicleTypes(ctx context.Context) ([]VehicleType, error)
@@ -35,7 +46,11 @@ type Querier interface {
 	MarkStayPaidAndOut(ctx context.Context, arg MarkStayPaidAndOutParams) (int64, error)
 	MarkStayReopened(ctx context.Context, id int64) (int64, error)
 	NextTicketNumber(ctx context.Context) (int64, error)
+	ReactivateBlacklist(ctx context.Context, arg ReactivateBlacklistParams) (int64, error)
+	RevertWithdrawal(ctx context.Context, arg RevertWithdrawalParams) (int64, error)
 	UpdateStayDetails(ctx context.Context, arg UpdateStayDetailsParams) (int64, error)
+	// ========== Lista negra ==========
+	UpsertBlacklist(ctx context.Context, arg UpsertBlacklistParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

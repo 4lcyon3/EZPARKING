@@ -1,0 +1,89 @@
+/* ============ diálogo de anulación ============ */
+.void-dialog { width: min(560px, 100%); gap: var(--s3); }
+.void-dialog:focus { outline: none; }
+
+.void-summary {
+  display: grid; gap: var(--s3); padding: var(--s4);
+  border-radius: var(--r-md); border: 1px solid var(--border);
+  background: linear-gradient(165deg, #FFFFFF 0%, var(--bg) 100%);
+}
+.void-summary > div:first-child { display: grid; gap: 2px; }
+.void-amount { font-size: 34px; letter-spacing: -.02em; line-height: 1.1; }
+.void-summary dl { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin: 0; }
+.void-summary dl .wide { grid-column: 1 / -1; }
+.void-summary dt { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.void-summary dd { margin: 2px 0 0; font-size: 13px; }
+
+/* Nota informativa: la inmediatez es un dato de auditoría, no un permiso. */
+.void-recent {
+  margin: 0; padding: 8px 10px; border-radius: var(--r-sm);
+  background: var(--neutral-bg); border: 1px solid var(--border);
+  color: var(--text-muted); font-size: 12px;
+}
+
+.void-warn {
+  padding: var(--s3) var(--s4); border-radius: var(--r-sm);
+  background: var(--incident-bg); border: 1px solid #FECACA; color: #7f1d1d;
+}
+.void-warn strong { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.void-warn ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.45; }
+.void-warn b { font-weight: 700; }
+
+.void-dialog textarea {
+  width: 100%; padding: 9px 11px; font: inherit; color: var(--text); resize: vertical;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm);
+  transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+  scrollbar-width: thin; scrollbar-color: #CBD5E1 var(--neutral-bg);
+}
+.void-dialog textarea:hover { border-color: #C7D2E4; }
+.void-dialog textarea:focus {
+  outline: none; background: var(--surface);
+  border-color: var(--brand); box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+}
+.void-dialog input[type="password"] { font-family: var(--font-mono); letter-spacing: .3em; }
+
+/* El selector pendiente de decisión se señala sin ser agresivo. */
+.void-dialog select.needs-choice {
+  border-color: var(--parked); background: var(--parked-bg); color: #92400e; font-weight: 600;
+}
+
+.btn-danger {
+  background: linear-gradient(180deg, var(--incident) 0%, #B91C1C 100%);
+  color: #fff; border: 0; padding: 10px 16px; border-radius: var(--r-sm);
+  font: inherit; font-weight: 600; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(185, 28, 28, .3), 0 6px 16px rgba(220, 38, 38, .18);
+  transition: transform .14s ease, box-shadow .14s ease, filter .14s ease;
+}
+.btn-danger:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.04); }
+.btn-danger:active:not(:disabled) { transform: translateY(0); }
+.btn-danger:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* ============ acción de anular en la tabla ============ */
+.btn-void {
+  background: var(--surface); border: 1px solid #FECACA; color: #991b1b;
+  padding: 6px 12px; border-radius: var(--r-sm);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background .14s ease, border-color .14s ease;
+}
+.btn-void:hover { background: var(--incident-bg); border-color: var(--incident); }
+
+/* ============ aviso con acceso directo a anular ============ */
+.toast { align-items: center; }
+.toast-action {
+  margin-left: var(--s2); background: var(--brand); color: #fff; border: 0;
+  padding: 6px 12px; border-radius: var(--r-sm); font: inherit; font-size: 13px;
+  font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background .14s ease;
+}
+.toast-action:hover { background: var(--brand-dark); }
+.toast-close {
+  background: transparent; border: 0; color: var(--text-muted); cursor: pointer;
+  font-size: 16px; line-height: 1; padding: 2px 4px;
+}
+.toast-close:hover { color: var(--text); }
+
+@media (max-width: 640px) {
+  .void-summary dl { grid-template-columns: 1fr; }
+  .void-amount { font-size: 28px; }
+  .btn-danger { width: 100%; }
+}

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/4lcyon3/ezparking/internal/domain"
-	"github.com/4lcyon3/ezparking/internal/domain/money"
 	"github.com/4lcyon3/ezparking/internal/domain/ports"
 	"github.com/4lcyon3/ezparking/internal/domain/pricing"
 	"github.com/4lcyon3/ezparking/internal/domain/stay"
@@ -22,10 +21,10 @@ type Deps struct {
 	Types        ports.VehicleTypeRepository
 	Tariffs      ports.TariffRepository
 	Installation ports.InstallationRepository
+	Blacklist    ports.BlacklistChecker
 	Audit        ports.AuditWriter
 	Tx           ports.Tx
 	Clock        ports.Clock
-	Blacklist    ports.BlacklistChecker // nil hasta la Fase 5
 }
 
 type Service struct{ d Deps }
@@ -63,7 +62,7 @@ type Preview struct {
 	CoverageUntil   time.Time
 	CoverageMinutes int
 	ContractedMinor int64
-	Currency        money.CurrencyCode
+	Currency        string
 }
 
 type plan struct {
@@ -209,7 +208,7 @@ func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error
 	out := Preview{
 		Plate: vehicle.Normalize(in.Plate), RequiresPlate: vt.RequiresPlate,
 		SchemeName: p.scheme.Name, Unit: p.scheme.Unit, Quantity: p.quantity,
-		HasCoverage: p.hasCover, CoverageUntil: p.coverage, Currency: prof.Currency,
+		HasCoverage: p.hasCover, CoverageUntil: p.coverage, Currency: string(prof.Currency),
 	}
 	if p.hasCover {
 		out.CoverageMinutes = int(p.coverage.Sub(now).Minutes())
@@ -227,11 +226,24 @@ func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error
 }
 
 func (s *Service) List(ctx context.Context, f stay.Filter) (stay.Page, error) {
-	return s.d.Stays.List(ctx, f)
+	page, err := s.d.Stays.List(ctx, f)
+	if err != nil {
+		return stay.Page{}, err
+	}
+	now := s.d.Clock.Now().UTC()
+	for i := range page.Items {
+		page.Items[i].Incident = stay.DeriveIncident(&page.Items[i], now)
+	}
+	return page, nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (*stay.Stay, error) {
-	return s.d.Stays.GetByID(ctx, id)
+	st, err := s.d.Stays.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	st.Incident = stay.DeriveIncident(st, s.d.Clock.Now().UTC())
+	return st, nil
 }
 
 func (s *Service) checkVehicle(ctx context.Context, typeID int64, raw string, selfID int64) (*vehicle.Type, vehicle.Plate, error) {
@@ -261,6 +273,9 @@ func (s *Service) checkVehicle(ctx context.Context, typeID int64, raw string, se
 	return vt, plate, nil
 }
 
+// checkBlacklist verifica si la placa está activa en la lista negra.
+// Si no hay repositorio configurado, o la placa está vacía, o el trabajador
+// confirmó explícitamente tras la advertencia, no se bloquea el ingreso.
 func (s *Service) checkBlacklist(ctx context.Context, plate vehicle.Plate, allowed bool) error {
 	if s.d.Blacklist == nil || plate == "" || allowed {
 		return nil
@@ -269,10 +284,10 @@ func (s *Service) checkBlacklist(ctx context.Context, plate vehicle.Plate, allow
 	if err != nil {
 		return err
 	}
-	if found {
-		return &BlacklistWarning{Plate: string(plate), Reason: reason}
+	if !found {
+		return nil
 	}
-	return nil
+	return &BlacklistWarning{Plate: string(plate), Reason: reason}
 }
 
 func (s *Service) plan(ctx context.Context, schemeID, typeID int64, qty int, entry time.Time, loc *time.Location) (plan, error) {
@@ -320,7 +335,7 @@ func stayAudit(s *stay.Stay) map[string]any {
 func encode(v any) string {
 	b, err := json.Marshal(v)
 	if err != nil {
-		return ""
+		return "{}"
 	}
 	return string(b)
 }

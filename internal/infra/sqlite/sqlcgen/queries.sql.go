@@ -10,6 +10,24 @@ import (
 	"database/sql"
 )
 
+const countBlacklist = `-- name: CountBlacklist :one
+SELECT COUNT(*) FROM blacklist
+WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?)
+`
+
+type CountBlacklistParams struct {
+	Activo    int64  `json:"activo"`
+	PlacaNorm string `json:"placa_norm"`
+	Motivo    string `json:"motivo"`
+}
+
+func (q *Queries) CountBlacklist(ctx context.Context, arg CountBlacklistParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countBlacklist, arg.Activo, arg.PlacaNorm, arg.Motivo)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPaymentsByIdempotencyKey = `-- name: CountPaymentsByIdempotencyKey :one
 SELECT COUNT(*) FROM payments WHERE idempotency_key = ?
 `
@@ -30,6 +48,18 @@ func (q *Queries) CountStaysInside(ctx context.Context) (int64, error) {
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const deactivateBlacklist = `-- name: DeactivateBlacklist :execrows
+UPDATE blacklist SET activo = 0 WHERE placa_norm = ? AND activo = 1
+`
+
+func (q *Queries) DeactivateBlacklist(ctx context.Context, placaNorm string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deactivateBlacklist, placaNorm)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const getActiveChargeByStay = `-- name: GetActiveChargeByStay :one
@@ -84,6 +114,45 @@ func (q *Queries) GetActiveStayByPlate(ctx context.Context, placaNorm sql.NullSt
 		&i.SalidaFisicaUtc,
 		&i.SalidaModo,
 		&i.Operador,
+	)
+	return i, err
+}
+
+const getActiveWithdrawalByStay = `-- name: GetActiveWithdrawalByStay :one
+SELECT id, stay_id, motivo, descripcion, hora_utc, perdida_estimada_minor, operador, revertido, motivo_reversion, revertido_utc FROM withdrawals WHERE stay_id = ? AND revertido = 0 LIMIT 1
+`
+
+func (q *Queries) GetActiveWithdrawalByStay(ctx context.Context, stayID int64) (Withdrawal, error) {
+	row := q.db.QueryRowContext(ctx, getActiveWithdrawalByStay, stayID)
+	var i Withdrawal
+	err := row.Scan(
+		&i.ID,
+		&i.StayID,
+		&i.Motivo,
+		&i.Descripcion,
+		&i.HoraUtc,
+		&i.PerdidaEstimadaMinor,
+		&i.Operador,
+		&i.Revertido,
+		&i.MotivoReversion,
+		&i.RevertidoUtc,
+	)
+	return i, err
+}
+
+const getBlacklistByPlate = `-- name: GetBlacklistByPlate :one
+SELECT id, placa_norm, motivo, creado_utc, activo FROM blacklist WHERE placa_norm = ? LIMIT 1
+`
+
+func (q *Queries) GetBlacklistByPlate(ctx context.Context, placaNorm string) (Blacklist, error) {
+	row := q.db.QueryRowContext(ctx, getBlacklistByPlate, placaNorm)
+	var i Blacklist
+	err := row.Scan(
+		&i.ID,
+		&i.PlacaNorm,
+		&i.Motivo,
+		&i.CreadoUtc,
+		&i.Activo,
 	)
 	return i, err
 }
@@ -320,6 +389,7 @@ func (q *Queries) InsertReversal(ctx context.Context, arg InsertReversalParams) 
 }
 
 const insertStay = `-- name: InsertStay :execlastid
+
 INSERT INTO stays (
   ticket_code, vehicle_type_id, placa_norm, descripcion, entrada_utc,
   tariff_version_id, cantidad_contratada, cobertura_hasta_utc, tariff_snapshot_json,
@@ -343,6 +413,9 @@ type InsertStayParams struct {
 	Operador           sql.NullString `json:"operador"`
 }
 
+// Consultas de ezparking. Fuente unica para sqlc.
+// Los nombres de consulta deben ser unicos: sqlc genera un metodo Go por nombre.
+// El listado con filtros dinamicos y los UPDATE de retiro se escriben a mano en Go.
 func (q *Queries) InsertStay(ctx context.Context, arg InsertStayParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, insertStay,
 		arg.TicketCode,
@@ -357,6 +430,35 @@ func (q *Queries) InsertStay(ctx context.Context, arg InsertStayParams) (int64, 
 		arg.Ocupacion,
 		arg.Financiero,
 		arg.Incidencia,
+		arg.Operador,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.LastInsertId()
+}
+
+const insertWithdrawal = `-- name: InsertWithdrawal :execlastid
+INSERT INTO withdrawals(stay_id, motivo, descripcion, hora_utc, perdida_estimada_minor, operador)
+VALUES(?,?,?,?,?,?)
+`
+
+type InsertWithdrawalParams struct {
+	StayID               int64          `json:"stay_id"`
+	Motivo               string         `json:"motivo"`
+	Descripcion          sql.NullString `json:"descripcion"`
+	HoraUtc              string         `json:"hora_utc"`
+	PerdidaEstimadaMinor int64          `json:"perdida_estimada_minor"`
+	Operador             sql.NullString `json:"operador"`
+}
+
+func (q *Queries) InsertWithdrawal(ctx context.Context, arg InsertWithdrawalParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, insertWithdrawal,
+		arg.StayID,
+		arg.Motivo,
+		arg.Descripcion,
+		arg.HoraUtc,
+		arg.PerdidaEstimadaMinor,
 		arg.Operador,
 	)
 	if err != nil {
@@ -381,6 +483,87 @@ func (q *Queries) LatestTariffVersion(ctx context.Context, schemeID int64) (Tari
 	return i, err
 }
 
+const listBlacklist = `-- name: ListBlacklist :many
+SELECT id, placa_norm, motivo, creado_utc, activo FROM blacklist
+WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?)
+ORDER BY creado_utc DESC LIMIT ? OFFSET ?
+`
+
+type ListBlacklistParams struct {
+	Activo    int64  `json:"activo"`
+	PlacaNorm string `json:"placa_norm"`
+	Motivo    string `json:"motivo"`
+	Limit     int64  `json:"limit"`
+	Offset    int64  `json:"offset"`
+}
+
+func (q *Queries) ListBlacklist(ctx context.Context, arg ListBlacklistParams) ([]Blacklist, error) {
+	rows, err := q.db.QueryContext(ctx, listBlacklist,
+		arg.Activo,
+		arg.PlacaNorm,
+		arg.Motivo,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Blacklist
+	for rows.Next() {
+		var i Blacklist
+		if err := rows.Scan(
+			&i.ID,
+			&i.PlacaNorm,
+			&i.Motivo,
+			&i.CreadoUtc,
+			&i.Activo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPaymentMethods = `-- name: ListPaymentMethods :many
+SELECT id, nombre, icono_key, activo FROM payment_methods WHERE activo = 1 ORDER BY id
+`
+
+func (q *Queries) ListPaymentMethods(ctx context.Context) ([]PaymentMethod, error) {
+	rows, err := q.db.QueryContext(ctx, listPaymentMethods)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaymentMethod
+	for rows.Next() {
+		var i PaymentMethod
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nombre,
+			&i.IconoKey,
+			&i.Activo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPaymentPenalties = `-- name: ListPaymentPenalties :many
 SELECT id, payment_id, penalty_id, nombre_snapshot, monto_minor FROM payment_penalties WHERE payment_id = ? ORDER BY id
 `
@@ -400,6 +583,39 @@ func (q *Queries) ListPaymentPenalties(ctx context.Context, paymentID int64) ([]
 			&i.PenaltyID,
 			&i.NombreSnapshot,
 			&i.MontoMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPenalties = `-- name: ListPenalties :many
+SELECT id, nombre, descripcion, monto_minor, activo FROM penalties WHERE activo = 1 ORDER BY nombre
+`
+
+func (q *Queries) ListPenalties(ctx context.Context) ([]Penalty, error) {
+	rows, err := q.db.QueryContext(ctx, listPenalties)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Penalty
+	for rows.Next() {
+		var i Penalty
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nombre,
+			&i.Descripcion,
+			&i.MontoMinor,
+			&i.Activo,
 		); err != nil {
 			return nil, err
 		}
@@ -609,6 +825,44 @@ func (q *Queries) NextTicketNumber(ctx context.Context) (int64, error) {
 	return column_1, err
 }
 
+const reactivateBlacklist = `-- name: ReactivateBlacklist :execrows
+UPDATE blacklist SET activo = 1, motivo = ?, creado_utc = ?
+WHERE placa_norm = ? AND activo = 0
+`
+
+type ReactivateBlacklistParams struct {
+	Motivo    string `json:"motivo"`
+	CreadoUtc string `json:"creado_utc"`
+	PlacaNorm string `json:"placa_norm"`
+}
+
+func (q *Queries) ReactivateBlacklist(ctx context.Context, arg ReactivateBlacklistParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, reactivateBlacklist, arg.Motivo, arg.CreadoUtc, arg.PlacaNorm)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const revertWithdrawal = `-- name: RevertWithdrawal :execrows
+UPDATE withdrawals SET revertido = 1, motivo_reversion = ?, revertido_utc = ?
+WHERE id = ? AND revertido = 0
+`
+
+type RevertWithdrawalParams struct {
+	MotivoReversion sql.NullString `json:"motivo_reversion"`
+	RevertidoUtc    sql.NullString `json:"revertido_utc"`
+	ID              int64          `json:"id"`
+}
+
+func (q *Queries) RevertWithdrawal(ctx context.Context, arg RevertWithdrawalParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revertWithdrawal, arg.MotivoReversion, arg.RevertidoUtc, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateStayDetails = `-- name: UpdateStayDetails :execrows
 UPDATE stays SET placa_norm = ?, descripcion = ?, vehicle_type_id = ?, tariff_version_id = ?,
   cantidad_contratada = ?, cobertura_hasta_utc = ?, tariff_snapshot_json = ?
@@ -641,4 +895,28 @@ func (q *Queries) UpdateStayDetails(ctx context.Context, arg UpdateStayDetailsPa
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const upsertBlacklist = `-- name: UpsertBlacklist :execlastid
+
+INSERT INTO blacklist(placa_norm, motivo, creado_utc, activo) VALUES(?,?,?,1)
+ON CONFLICT(placa_norm) DO UPDATE SET
+  motivo = excluded.motivo,
+  activo = 1,
+  creado_utc = excluded.creado_utc
+`
+
+type UpsertBlacklistParams struct {
+	PlacaNorm string `json:"placa_norm"`
+	Motivo    string `json:"motivo"`
+	CreadoUtc string `json:"creado_utc"`
+}
+
+// ========== Lista negra ==========
+func (q *Queries) UpsertBlacklist(ctx context.Context, arg UpsertBlacklistParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, upsertBlacklist, arg.PlacaNorm, arg.Motivo, arg.CreadoUtc)
+	if err != nil {
+		return 0, err
+	}
+	return result.LastInsertId()
 }

@@ -1,3 +1,7 @@
+-- Consultas de ezparking. Fuente unica para sqlc.
+-- Los nombres de consulta deben ser unicos: sqlc genera un metodo Go por nombre.
+-- El listado con filtros dinamicos y los UPDATE de retiro se escriben a mano en Go.
+
 -- name: InsertStay :execlastid
 INSERT INTO stays (
   ticket_code, vehicle_type_id, placa_norm, descripcion, entrada_utc,
@@ -13,6 +17,14 @@ SELECT * FROM stays WHERE placa_norm = ? AND ocupacion = 'DENTRO' LIMIT 1;
 
 -- name: CountStaysInside :one
 SELECT COUNT(*) FROM stays WHERE ocupacion = 'DENTRO';
+
+-- name: NextTicketNumber :one
+SELECT CAST(COALESCE(MAX(id), 0) + 1 AS INTEGER) FROM stays;
+
+-- name: UpdateStayDetails :execrows
+UPDATE stays SET placa_norm = ?, descripcion = ?, vehicle_type_id = ?, tariff_version_id = ?,
+  cantidad_contratada = ?, cobertura_hasta_utc = ?, tariff_snapshot_json = ?
+WHERE id = ? AND financiero = 'PENDIENTE';
 
 -- name: MarkStayPaid :execrows
 UPDATE stays SET financiero = 'PAGADO' WHERE id = ? AND financiero = 'PENDIENTE';
@@ -53,26 +65,23 @@ UPDATE payments SET anulado = 1 WHERE id = ? AND anulado = 0;
 -- name: GetActiveChargeByStay :one
 SELECT * FROM payments WHERE stay_id = ? AND tipo = 'COBRO' AND anulado = 0 LIMIT 1;
 
--- name: CountPaymentsByIdempotencyKey :one
-SELECT COUNT(*) FROM payments WHERE idempotency_key = ?;
-
--- name: GetTariffVersion :one
-SELECT * FROM tariff_scheme_versions WHERE id = ?;
-
--- name: ListTariffTiersByVersion :many
-SELECT * FROM tariff_tiers WHERE version_id = ? ORDER BY orden;
-
 -- name: GetPaymentByID :one
 SELECT * FROM payments WHERE id = ?;
+
+-- name: CountPaymentsByIdempotencyKey :one
+SELECT COUNT(*) FROM payments WHERE idempotency_key = ?;
 
 -- name: ListPaymentPenalties :many
 SELECT * FROM payment_penalties WHERE payment_id = ? ORDER BY id;
 
--- name: ListVehicleTypes :many
-SELECT * FROM vehicle_types ORDER BY nombre;
+-- name: GetTariffVersion :one
+SELECT * FROM tariff_scheme_versions WHERE id = ?;
 
--- name: GetVehicleType :one
-SELECT * FROM vehicle_types WHERE id = ?;
+-- name: LatestTariffVersion :one
+SELECT * FROM tariff_scheme_versions WHERE scheme_id = ? ORDER BY version DESC LIMIT 1;
+
+-- name: ListTariffTiersByVersion :many
+SELECT * FROM tariff_tiers WHERE version_id = ? ORDER BY orden;
 
 -- name: ListTariffSchemes :many
 SELECT * FROM tariff_schemes WHERE activo = 1 ORDER BY nombre_libre;
@@ -80,16 +89,56 @@ SELECT * FROM tariff_schemes WHERE activo = 1 ORDER BY nombre_libre;
 -- name: GetTariffScheme :one
 SELECT * FROM tariff_schemes WHERE id = ?;
 
--- name: LatestTariffVersion :one
-SELECT * FROM tariff_scheme_versions WHERE scheme_id = ? ORDER BY version DESC LIMIT 1;
+-- name: ListVehicleTypes :many
+SELECT * FROM vehicle_types ORDER BY nombre;
+
+-- name: GetVehicleType :one
+SELECT * FROM vehicle_types WHERE id = ?;
 
 -- name: GetInstallationProfile :one
 SELECT * FROM installation_profile WHERE id = 1;
 
--- name: NextTicketNumber :one
-SELECT CAST(COALESCE(MAX(id), 0) + 1 AS INTEGER) FROM stays;
+-- name: ListPenalties :many
+SELECT * FROM penalties WHERE activo = 1 ORDER BY nombre;
 
--- name: UpdateStayDetails :execrows
-UPDATE stays SET placa_norm = ?, descripcion = ?, vehicle_type_id = ?, tariff_version_id = ?,
-  cantidad_contratada = ?, cobertura_hasta_utc = ?, tariff_snapshot_json = ?
-WHERE id = ? AND financiero = 'PENDIENTE';
+-- name: ListPaymentMethods :many
+SELECT * FROM payment_methods WHERE activo = 1 ORDER BY id;
+
+-- name: InsertWithdrawal :execlastid
+INSERT INTO withdrawals(stay_id, motivo, descripcion, hora_utc, perdida_estimada_minor, operador)
+VALUES(?,?,?,?,?,?);
+
+-- name: GetActiveWithdrawalByStay :one
+SELECT * FROM withdrawals WHERE stay_id = ? AND revertido = 0 LIMIT 1;
+
+-- name: RevertWithdrawal :execrows
+UPDATE withdrawals SET revertido = 1, motivo_reversion = ?, revertido_utc = ?
+WHERE id = ? AND revertido = 0;
+
+-- ========== Lista negra ==========
+
+-- name: UpsertBlacklist :execlastid
+INSERT INTO blacklist(placa_norm, motivo, creado_utc, activo) VALUES(?,?,?,1)
+ON CONFLICT(placa_norm) DO UPDATE SET
+  motivo = excluded.motivo,
+  activo = 1,
+  creado_utc = excluded.creado_utc;
+
+-- name: DeactivateBlacklist :execrows
+UPDATE blacklist SET activo = 0 WHERE placa_norm = ? AND activo = 1;
+
+-- name: ReactivateBlacklist :execrows
+UPDATE blacklist SET activo = 1, motivo = ?, creado_utc = ?
+WHERE placa_norm = ? AND activo = 0;
+
+-- name: GetBlacklistByPlate :one
+SELECT * FROM blacklist WHERE placa_norm = ? LIMIT 1;
+
+-- name: CountBlacklist :one
+SELECT COUNT(*) FROM blacklist
+WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?);
+
+-- name: ListBlacklist :many
+SELECT * FROM blacklist
+WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?)
+ORDER BY creado_utc DESC LIMIT ? OFFSET ?;

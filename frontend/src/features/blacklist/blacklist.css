@@ -1,0 +1,20 @@
+/* Encabezados planos: heredan padding 0 de la tabla genérica, lo que los dejaba
+   pegados al borde. Se les da el mismo respiro y tipografía que al cuerpo. */
+.grid thead th.th-plain {
+  padding: 11px var(--s4);
+  font-size: 11px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--text-muted);
+  text-align: left; white-space: nowrap;
+}
+.grid thead th.th-center { text-align: center; }
+
+/* Columna de acciones centrada para que el encabezado y los botones coincidan. */
+.cell-center { text-align: center; }
+.row-actions-center { justify-content: center; }
+
+.btn-danger-ghost {
+  color: #991b1b; border-color: #FECACA; background: var(--surface);
+}
+.btn-danger-ghost:hover:not(:disabled) {
+  background: var(--incident-bg); border-color: var(--incident); color: #7f1d1d;
+}

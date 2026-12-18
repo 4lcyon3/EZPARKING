@@ -1,29 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, toAppError, type Catalog, type Stay } from "./api";
 import { EntryDialog } from "./EntryDialog";
+import { ChargeDialog } from "../billing/ChargeDialog";
+import { VoidDialog } from "../billing/VoidDialog";
+import { billingApi } from "../billing/api";
 import { resolveState } from "./state";
 import { elapsedSeconds, formatDateTime, formatDuration } from "../../lib/format";
 import "./vehicles.css";
+import "../billing/billing.css";
+import "../billing/void.css";
 
-const ICONS: Record<string, string> = {
-  car: "🚗", suv: "🚙", motorcycle: "🏍️", bike: "🚲", truck: "🚚",
-};
-
+const ICONS: Record<string, string> = { car: "🚗", suv: "🚙", motorcycle: "🏍️", bike: "🚲", truck: "🚚" };
 const PAGE = 25;
-
 const COLUMNS: Array<{ key: string; label: string }> = [
   { key: "tipo", label: "Vehículo" },
   { key: "placa", label: "Placa" },
   { key: "ingreso", label: "Ingreso" },
   { key: "estado", label: "Estado" },
 ];
-
 const FINANCIAL_OPTIONS = [
   { value: "", label: "Todos los estados" },
   { value: "PENDIENTE", label: "Pendiente de pago" },
   { value: "PAGADO", label: "Pagado" },
-  { value: "ANULADO", label: "Anulado" },
 ];
+
+type Notice = { text: string; undo?: Stay };
 
 export function VehiclesView() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -39,7 +40,13 @@ export function VehiclesView() {
   const [sortDesc, setSortDesc] = useState(true);
   const [offset, setOffset] = useState(0);
 
-  const [dialog, setDialog] = useState<{ editing?: Stay } | null>(null);
+  const [editing, setEditing] = useState<{ editing?: Stay } | null>(null);
+  const [charging, setCharging] = useState<Stay | null>(null);
+  const [voiding, setVoiding] = useState<Stay | null>(null);
+  const [exiting, setExiting] = useState<Stay | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [busyExit, setBusyExit] = useState(false);
+
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [, setTick] = useState(0);
@@ -53,8 +60,6 @@ export function VehiclesView() {
     }
   }, []);
 
-  // Toda variable que afecte la consulta debe estar en las dependencias:
-  // si falta una, cambiarla no dispara una nueva consulta y la tabla no reacciona.
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -78,14 +83,17 @@ export function VehiclesView() {
     const id = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(id);
   }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), notice.undo ? 9000 : 4200);
+    return () => clearTimeout(id);
+  }, [notice]);
 
   const hasFilters = plate !== "" || typeId !== 0 || financial !== "" || onlyInside;
 
   const range = useMemo(() => {
     if (total === 0) return "Sin resultados";
-    const from = offset + 1;
-    const to = Math.min(offset + items.length, total);
-    return `${from}–${to} de ${total}`;
+    return `${offset + 1}–${Math.min(offset + items.length, total)} de ${total}`;
   }, [offset, items.length, total]);
 
   function toggleSort(col: string) {
@@ -98,12 +106,42 @@ export function VehiclesView() {
     setPlate(""); setTypeId(0); setFinancial(""); setOnlyInside(false); setOffset(0);
   }
 
+  function afterChange(message?: string) {
+    load();
+    if (message) setNotice({ text: message });
+  }
+
+  // Tras cobrar ofrecemos deshacer sin salir de la tabla (decisión D24).
+  function afterCharge(stay: Stay) {
+    load();
+    setNotice({ text: `Cobro registrado · ${stay.plate || stay.ticket}`, undo: stay });
+  }
+
+  function startUndo(stay: Stay) {
+    setNotice(null);
+    setCharging(null);
+    setVoiding(stay);
+  }
+
+  async function confirmExit() {
+    if (!exiting || busyExit) return;
+    setBusyExit(true);
+    try {
+      await billingApi.registerExit(exiting.id, "operador1");
+      setNotice({ text: `Salida registrada · ${exiting.plate || exiting.ticket}` });
+      setExiting(null);
+      load();
+    } catch (e) {
+      setError(toAppError(e).message);
+    } finally {
+      setBusyExit(false);
+    }
+  }
+
   if (!catalog) {
     return (
       <section className="veh">
-        <div className="veh-head">
-          <div className="veh-title"><h1>Vehículos</h1></div>
-        </div>
+        <div className="veh-head"><div className="veh-title"><h1>Vehículos</h1></div></div>
         {error ? (
           <div className="alert alert-error">
             <p>No se pudo cargar el catálogo: {error}</p>
@@ -128,7 +166,7 @@ export function VehiclesView() {
           <h1>Vehículos</h1>
           <span className="veh-count" aria-live="polite">{range}</span>
         </div>
-        <button className="btn-primary btn-new" onClick={() => setDialog({})}>
+        <button className="btn-primary btn-new" onClick={() => setEditing({})}>
           <span aria-hidden className="plus">+</span> Nuevo ingreso
         </button>
       </div>
@@ -141,10 +179,8 @@ export function VehiclesView() {
               <circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" />
               <path d="M13.5 13.5 L17 17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
-            <input
-              id="f-plate" value={plate} placeholder="ABC-123"
-              onChange={(e) => { setPlate(e.target.value.toUpperCase()); setOffset(0); }}
-            />
+            <input id="f-plate" value={plate} placeholder="ABC-123"
+                   onChange={(e) => { setPlate(e.target.value.toUpperCase()); setOffset(0); }} />
             {plate && (
               <button className="input-clear" onClick={() => { setPlate(""); setOffset(0); }}
                       aria-label="Limpiar búsqueda">×</button>
@@ -154,22 +190,16 @@ export function VehiclesView() {
 
         <div className="field">
           <label htmlFor="f-type">Tipo de vehículo</label>
-          <select id="f-type" value={typeId}
-                  onChange={(e) => { setTypeId(Number(e.target.value)); setOffset(0); }}>
+          <select id="f-type" value={typeId} onChange={(e) => { setTypeId(Number(e.target.value)); setOffset(0); }}>
             <option value={0}>Todos los tipos</option>
-            {catalog.types.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
+            {catalog.types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
 
         <div className="field">
           <label htmlFor="f-fin">Estado de pago</label>
-          <select id="f-fin" value={financial}
-                  onChange={(e) => { setFinancial(e.target.value); setOffset(0); }}>
-            {FINANCIAL_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
+          <select id="f-fin" value={financial} onChange={(e) => { setFinancial(e.target.value); setOffset(0); }}>
+            {FINANCIAL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
 
@@ -202,15 +232,11 @@ export function VehiclesView() {
               {COLUMNS.map((c) => {
                 const active = sortBy === c.key;
                 return (
-                  <th key={c.key}
-                      aria-sort={active ? (sortDesc ? "descending" : "ascending") : "none"}>
-                    <button className={`th-sort ${active ? "is-active" : ""}`}
-                            onClick={() => toggleSort(c.key)}
+                  <th key={c.key} aria-sort={active ? (sortDesc ? "descending" : "ascending") : "none"}>
+                    <button className={`th-sort ${active ? "is-active" : ""}`} onClick={() => toggleSort(c.key)}
                             title={`Ordenar por ${c.label.toLowerCase()}`}>
                       {c.label}
-                      <span className="sort-mark" aria-hidden>
-                        {active ? (sortDesc ? "▾" : "▴") : "↕"}
-                      </span>
+                      <span className="sort-mark" aria-hidden>{active ? (sortDesc ? "▾" : "▴") : "↕"}</span>
                     </button>
                   </th>
                 );
@@ -221,7 +247,9 @@ export function VehiclesView() {
           <tbody>
             {items.map((s) => {
               const st = resolveState(s.occupancy, s.financial, s.incident);
+              const inside = s.occupancy === "DENTRO";
               const pending = s.financial === "PENDIENTE";
+              const paid = s.financial === "PAGADO";
               return (
                 <tr key={s.id}>
                   <td>
@@ -236,23 +264,30 @@ export function VehiclesView() {
                   </td>
                   <td>
                     <div>{formatDateTime(s.entryAt)}</div>
-                    <div className="muted tabular">
-                      {formatDuration(elapsedSeconds(s.entryAt, s.exitAt))}
-                    </div>
+                    <div className="muted tabular">{formatDuration(elapsedSeconds(s.entryAt, s.exitAt))}</div>
                   </td>
                   <td>
                     <span className={`badge badge-${st.tone}`}>{st.label}</span>
-                    {st.secondary.length > 0 && (
-                      <div className="muted">{st.secondary.join(" · ")}</div>
-                    )}
+                    {st.secondary.length > 0 && <div className="muted">{st.secondary.join(" · ")}</div>}
                   </td>
-                  <td className="cell-actions">
-                    <button className="btn-ghost btn-sm"
-                            onClick={() => setDialog({ editing: s })}
-                            disabled={!pending}
-                            title={pending ? "Editar placa, tipo o tarifa" : "No editable: el cobro ya fue registrado"}>
-                      Editar
-                    </button>
+                  <td>
+                    <div className="row-actions">
+                      {inside && pending && (
+                        <button className="btn-charge" onClick={() => setCharging(s)}>Cobrar</button>
+                      )}
+                      {inside && paid && (
+                        <button className="btn-exit" onClick={() => setExiting(s)}>Registrar salida</button>
+                      )}
+                      {paid && (
+                        <button className="btn-void" onClick={() => setVoiding(s)}
+                                title="Anular el cobro y reabrir el registro">Anular</button>
+                      )}
+                      <button className="btn-ghost btn-sm" onClick={() => setEditing({ editing: s })}
+                              disabled={!pending}
+                              title={pending ? "Editar placa, tipo o tarifa" : "No editable: el cobro ya fue registrado"}>
+                        Editar
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -274,7 +309,7 @@ export function VehiclesView() {
                     {hasFilters ? (
                       <button className="btn-ghost" onClick={resetFilters}>Limpiar filtros</button>
                     ) : (
-                      <button className="btn-primary" onClick={() => setDialog({})}>+ Nuevo ingreso</button>
+                      <button className="btn-primary" onClick={() => setEditing({})}>+ Nuevo ingreso</button>
                     )}
                   </div>
                 </td>
@@ -306,9 +341,51 @@ export function VehiclesView() {
         </div>
       </footer>
 
-      {dialog && (
-        <EntryDialog catalog={catalog} editing={dialog.editing}
-                     onClose={() => setDialog(null)} onSaved={load} />
+      {editing && (
+        <EntryDialog catalog={catalog} editing={editing.editing}
+                     onClose={() => setEditing(null)} onSaved={load} />
+      )}
+
+      {charging && (
+        <ChargeDialog stay={charging} onClose={() => setCharging(null)}
+                      onChanged={() => afterCharge(charging)} />
+      )}
+
+      {voiding && (
+        <VoidDialog stay={voiding} onClose={() => setVoiding(null)} onChanged={afterChange} />
+      )}
+
+      {exiting && (
+        <div className="overlay" role="dialog" aria-modal="true" aria-label="Confirmar salida física">
+          <div className="dialog exit-dialog">
+            <h2>Registrar salida física</h2>
+            <div className="exit-summary">
+              <strong className="mono">{exiting.plate || "—"}</strong>
+              <span className="muted">{exiting.vehicleTypeName} · {exiting.ticket}</span>
+            </div>
+            <p>
+              Se guardará la hora de salida y el registro quedará finalizado.
+              Esta acción no genera ningún cobro adicional.
+            </p>
+            <div className="actions">
+              <button className="btn-ghost" onClick={() => setExiting(null)} disabled={busyExit}>Cancelar</button>
+              <button className="btn-primary" onClick={confirmExit} disabled={busyExit}>
+                {busyExit ? "Registrando…" : "Confirmar salida"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {notice && (
+        <div className="toast" role="status">
+          <span className="toast-mark" aria-hidden>✓</span>
+          <span className="toast-text">{notice.text}</span>
+          {notice.undo && (
+            <button className="toast-action" onClick={() => startUndo(notice.undo!)}>Anular</button>
+          )}
+          <button className="toast-close" onClick={() => setNotice(null)} aria-label="Cerrar aviso">×</button>
+        </div>
       )}
     </section>
   );

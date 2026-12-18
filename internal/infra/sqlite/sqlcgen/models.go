@@ -189,4 +189,7 @@ type Withdrawal struct {
 	HoraUtc              string         `json:"hora_utc"`
 	PerdidaEstimadaMinor int64          `json:"perdida_estimada_minor"`
 	Operador             sql.NullString `json:"operador"`
+	Revertido            int64          `json:"revertido"`
+	MotivoReversion      sql.NullString `json:"motivo_reversion"`
+	RevertidoUtc         sql.NullString `json:"revertido_utc"`
 }

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { VehiclesView } from "../features/vehicles/VehiclesView";
+import { BlacklistView } from "../features/blacklist/BlacklistView";
 
 const NAV = [
   { id: "panel", label: "Panel", icon: "📊", note: "Los indicadores y el gráfico llegan en la Fase 6." },
   { id: "vehiculos", label: "Vehículos", icon: "🚗", note: "" },
   { id: "tarifas", label: "Tarifas", icon: "💲", note: "El editor de tarifas por tramos llega en la Fase 7." },
-  { id: "listanegra", label: "Lista negra", icon: "⛔", note: "El módulo de lista negra llega en la Fase 5." },
+  { id: "listanegra", label: "Lista negra", icon: "⛔", note: "" },
   { id: "reportes", label: "Reportes", icon: "📈", note: "Los reportes y la exportación llegan en la Fase 6." },
   { id: "config", label: "Configuración", icon: "⚙️", note: "La configuración general llega en la Fase 7." },
 ] as const;
@@ -63,6 +64,8 @@ export function AppShell({ version, vendor }: Props) {
       <main style={{ padding: "var(--s5)", overflow: "auto" }}>
         {view === "vehiculos" ? (
           <VehiclesView />
+        ) : view === "listanegra" ? (
+          <BlacklistView />
         ) : (
           <>
             <h1 style={{ margin: "0 0 var(--s4)", fontSize: 20 }}>{current.label}</h1>

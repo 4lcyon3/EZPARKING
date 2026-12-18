@@ -15,23 +15,37 @@ type appError struct {
 }
 
 var errorCodes = map[error]string{
-	domain.ErrPlateDuplicate:       "PLATE_DUPLICATE",
-	domain.ErrPlateRequired:        "PLATE_REQUIRED",
-	domain.ErrPlateInvalid:         "PLATE_INVALID",
-	domain.ErrVehicleTypeNotFound:  "TYPE_NOT_FOUND",
-	domain.ErrVehicleTypeInactive:  "TYPE_INACTIVE",
-	domain.ErrTariffSchemeNotFound: "TARIFF_NOT_FOUND",
-	domain.ErrTariffSchemeInactive: "TARIFF_INACTIVE",
-	domain.ErrTariffTypeMismatch:   "TARIFF_MISMATCH",
-	domain.ErrTariffVersionInvalid: "TARIFF_VERSION_INVALID",
-	domain.ErrStayNotFound:         "STAY_NOT_FOUND",
-	domain.ErrStayAlreadyPaid:      "STAY_ALREADY_PAID",
-	domain.ErrClockBackwards:       "CLOCK_BACKWARDS",
+	domain.ErrPlateDuplicate:           "PLATE_DUPLICATE",
+	domain.ErrPlateRequired:            "PLATE_REQUIRED",
+	domain.ErrPlateInvalid:             "PLATE_INVALID",
+	domain.ErrVehicleTypeNotFound:      "TYPE_NOT_FOUND",
+	domain.ErrVehicleTypeInactive:      "TYPE_INACTIVE",
+	domain.ErrTariffSchemeNotFound:     "TARIFF_NOT_FOUND",
+	domain.ErrTariffSchemeInactive:     "TARIFF_INACTIVE",
+	domain.ErrTariffTypeMismatch:       "TARIFF_MISMATCH",
+	domain.ErrTariffVersionInvalid:     "TARIFF_VERSION_INVALID",
+	domain.ErrStayNotFound:             "STAY_NOT_FOUND",
+	domain.ErrStayAlreadyPaid:          "STAY_ALREADY_PAID",
+	domain.ErrStayNotInside:            "STAY_NOT_INSIDE",
+	domain.ErrStayNotChargeable:        "STAY_NOT_CHARGEABLE",
+	domain.ErrPaymentMethodInvalid:     "PAYMENT_METHOD_INVALID",
+	domain.ErrPenaltyInvalid:           "PENALTY_INVALID",
+	domain.ErrPaymentAlreadyExists:     "PAYMENT_EXISTS",
+	domain.ErrPaymentIdempotency:       "PAYMENT_DUPLICATE",
+	domain.ErrReversalWithoutCharge:    "REVERSAL_WITHOUT_CHARGE",
+	domain.ErrReversalAlreadyExists:    "REVERSAL_EXISTS",
+	domain.ErrClockBackwards:           "CLOCK_BACKWARDS",
+	domain.ErrNoInstallationProfile:    "NO_PROFILE",
+	domain.ErrReversalReasonRequired:   "REVERSAL_REASON_REQUIRED",
+	domain.ErrInvalidPIN:               "INVALID_PIN",
+	domain.ErrWithdrawalNotFound:       "WITHDRAWAL_NOT_FOUND",
+	domain.ErrWithdrawalReasonRequired: "WITHDRAWAL_REASON_REQUIRED",
+	domain.ErrBlacklistInvalid:         "BLACKLIST_INVALID",
+	domain.ErrBlacklistMissing:         "BLACKLIST_NOT_FOUND",
 }
 
-// MarshalError se conecta a application.Options.MarshalError: la interfaz
-// recibe un código estable y puede reaccionar (por ejemplo, pedir confirmación
-// ante una placa en lista negra) sin depender del texto del mensaje.
+// MarshalError se conecta a application.Options.MarshalError: la interfaz recibe
+// un código estable y puede reaccionar sin depender del texto del mensaje.
 func MarshalError(err error) []byte {
 	if err == nil {
 		return nil

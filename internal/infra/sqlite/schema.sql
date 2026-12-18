@@ -106,11 +106,17 @@ CREATE TABLE vehicle_types(
   activo INTEGER NOT NULL DEFAULT 1 CHECK(activo IN(0,1)),
   creado_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
 
-CREATE TABLE withdrawals(
-  id INTEGER PRIMARY KEY, stay_id INTEGER NOT NULL UNIQUE REFERENCES stays(id),
+CREATE TABLE "withdrawals"(
+  id INTEGER PRIMARY KEY,
+  stay_id INTEGER NOT NULL REFERENCES stays(id),
   motivo TEXT NOT NULL CHECK(motivo IN('FUGA','AUTORIZADO','OTRO')),
-  descripcion TEXT, hora_utc TEXT NOT NULL,
-  perdida_estimada_minor INTEGER NOT NULL DEFAULT 0 CHECK(perdida_estimada_minor>=0), operador TEXT);
+  descripcion TEXT,
+  hora_utc TEXT NOT NULL,
+  perdida_estimada_minor INTEGER NOT NULL DEFAULT 0 CHECK(perdida_estimada_minor>=0),
+  operador TEXT,
+  revertido INTEGER NOT NULL DEFAULT 0 CHECK(revertido IN(0,1)),
+  motivo_reversion TEXT,
+  revertido_utc TEXT);
 
 CREATE INDEX ix_audit_hora ON audit_log(hora_utc);
 
@@ -124,10 +130,14 @@ CREATE INDEX ix_stays_entrada ON stays(entrada_utc);
 
 CREATE INDEX ix_stays_ocupacion ON stays(ocupacion, entrada_utc);
 
+CREATE INDEX ix_withdrawals_hora ON withdrawals(hora_utc);
+
 CREATE UNIQUE INDEX ux_cobro_activo_por_estancia ON payments(stay_id) WHERE tipo='COBRO' AND anulado=0;
 
 CREATE UNIQUE INDEX ux_placa_activa ON stays(placa_norm)
   WHERE ocupacion='DENTRO' AND placa_norm IS NOT NULL;
+
+CREATE UNIQUE INDEX ux_retiro_activo_por_estancia ON withdrawals(stay_id) WHERE revertido = 0;
 
 CREATE UNIQUE INDEX ux_una_anulacion_por_cobro ON payments(anula_payment_id) WHERE tipo='ANULACION';
 

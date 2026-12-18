@@ -7,7 +7,9 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/4lcyon3/ezparking/internal/app/billing"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
+	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/bootstrap"
 	"github.com/4lcyon3/ezparking/internal/uiapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -41,6 +43,9 @@ func main() {
 	}
 
 	ingressSvc := ingress.New(rt.IngressDeps())
+	billingSvc := billing.New(rt.BillingDeps())
+	withdrawalSvc := appwithdrawal.New(rt.WithdrawalDeps())
+	blacklistSvc := rt.BlacklistDeps()
 
 	app := application.New(application.Options{
 		Name:        "ezparking",
@@ -49,6 +54,9 @@ func main() {
 			application.NewService(uiapi.NewAppInfoService(appVersion)),
 			application.NewService(uiapi.NewUIService(winRef)),
 			application.NewService(uiapi.NewVehicleService(ingressSvc)),
+			application.NewService(uiapi.NewBillingService(billingSvc)),
+			application.NewService(uiapi.NewWithdrawalService(withdrawalSvc)),
+			application.NewService(uiapi.NewBlacklistService(blacklistSvc)),
 		},
 		MarshalError: uiapi.MarshalError,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},

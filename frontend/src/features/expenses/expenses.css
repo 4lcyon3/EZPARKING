@@ -10,12 +10,14 @@
 }
 .expense-total-value { font-size: 32px; letter-spacing: -.02em; line-height: 1.1; }
 
-/* ============ filtros con fechas ============ */
-.filters-expenses {
-  grid-template-columns: minmax(200px, 1.4fr) minmax(150px, 1fr) auto auto auto auto;
-}
+/* Las fechas necesitan menos ancho que un buscador: se declara un basis menor,
+   nunca un mínimo rígido que fuerce el desborde. */
+.filters-expenses .field { flex: 1 1 150px; }
+.filters-expenses .field-search { flex: 2 1 240px; }
+.filters-expenses .field-toggle { flex: 0 0 auto; }
+
 .filters-expenses input[type="date"] {
-  width: 100%; padding: 9px 11px; font: inherit; color: var(--text);
+  width: 100%; min-width: 0; padding: 9px 11px; font: inherit; color: var(--text);
   background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm);
 }
 .filters-expenses input[type="date"]:focus {
@@ -24,7 +26,6 @@
 }
 
 /* ============ tabla ============ */
-.grid thead th.th-right { text-align: right; }
 .expense-concept { font-weight: 600; }
 .row-voided { opacity: .62; }
 .row-voided .expense-concept { text-decoration: line-through; }
@@ -32,7 +33,7 @@
 .expense-dialog { width: min(520px, 100%); display: grid; gap: var(--s2); }
 .expense-dialog h2 { margin: 0 0 var(--s3); font-size: 18px; }
 .expense-dialog textarea {
-  width: 100%; padding: 9px 11px; font: inherit; color: var(--text); resize: vertical;
+  width: 100%; min-width: 0; padding: 9px 11px; font: inherit; color: var(--text); resize: vertical;
   background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm);
 }
 .expense-dialog textarea:focus {
@@ -40,11 +41,7 @@
   border-color: var(--brand); box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
 }
 
-@media (max-width: 1080px) {
-  .filters-expenses { grid-template-columns: 1fr 1fr; }
-  .filters-expenses .field-search { grid-column: 1 / -1; }
-}
-@media (max-width: 640px) {
-  .filters-expenses { grid-template-columns: 1fr; }
+@media (max-width: 760px) {
+  .filters-expenses .field, .filters-expenses .field-search { flex: 1 1 100%; }
   .expense-total-value { font-size: 26px; }
 }

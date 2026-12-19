@@ -11,6 +11,7 @@ import (
 	"github.com/4lcyon3/ezparking/internal/domain/installation"
 	"github.com/4lcyon3/ezparking/internal/domain/metrics"
 	"github.com/4lcyon3/ezparking/internal/domain/payment"
+	"github.com/4lcyon3/ezparking/internal/domain/report"
 	"github.com/4lcyon3/ezparking/internal/domain/settings"
 	"github.com/4lcyon3/ezparking/internal/domain/stay"
 	"github.com/4lcyon3/ezparking/internal/domain/tariff"
@@ -148,4 +149,21 @@ type ExpenseRepository interface {
 	Void(ctx context.Context, id int64, reason string, at time.Time) error
 	List(ctx context.Context, f expense.Filter) (expense.Page, error)
 	Categories(ctx context.Context) ([]expense.Category, error)
+}
+
+type ReportRepository interface {
+	Balance(ctx context.Context, from, to time.Time) (report.Balance, error)
+	Movements(ctx context.Context, f report.Filter) (report.Page, error)
+	// AllMovements ignora la paginación: la exportación necesita el conjunto completo.
+	AllMovements(ctx context.Context, f report.Filter) ([]report.Movement, error)
+}
+
+type ReportRenderer interface {
+	Render(format report.Format, doc report.Document) ([]byte, error)
+}
+
+// ExportSink guarda el archivo generado y lo abre con el programa del sistema.
+type ExportSink interface {
+	Save(name string, data []byte) (string, error)
+	Open(path string) error
 }

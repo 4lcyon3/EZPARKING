@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { VehiclesView } from "../features/vehicles/VehiclesView";
 import { BlacklistView } from "../features/blacklist/BlacklistView";
 import { DashboardView } from "../features/dashboard/DashboardView";
 import { ExpensesView } from "../features/expenses/ExpensesView";
+import { ReportsView } from "../features/reports/ReportsView";
+import "./app-shell.css";
 
 const NAV = [
   { id: "panel", label: "Panel", icon: "📊", note: "" },
@@ -10,7 +12,7 @@ const NAV = [
   { id: "egresos", label: "Egresos", icon: "🧾", note: "" },
   { id: "tarifas", label: "Tarifas", icon: "💲", note: "El editor de tarifas por tramos llega en la Fase 7." },
   { id: "listanegra", label: "Lista negra", icon: "⛔", note: "" },
-  { id: "reportes", label: "Reportes", icon: "📈", note: "Los reportes y la exportación llegan en la Fase 6C." },
+  { id: "reportes", label: "Reportes", icon: "📈", note: "" },
   { id: "config", label: "Configuración", icon: "⚙️", note: "La configuración general llega en la Fase 7." },
 ] as const;
 
@@ -21,47 +23,54 @@ type Props = { version: string; vendor: string };
 export function AppShell({ version, vendor }: Props) {
   // Se abre en Vehículos: el operador entra a registrar, no a mirar estadísticas.
   const [view, setView] = useState<ViewId>("vehiculos");
+  const [menuOpen, setMenuOpen] = useState(false);
   const current = NAV.find((n) => n.id === view) ?? NAV[0];
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) { if (e.key === "Escape") setMenuOpen(false); }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function go(id: ViewId) {
+    setView(id);
+    setMenuOpen(false);
+  }
+
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "232px 1fr", height: "100%" }}>
-      <aside style={{
-        background: "var(--surface)", borderRight: "1px solid var(--border)",
-        padding: "var(--s4)", display: "flex", flexDirection: "column",
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--s2)", marginBottom: "var(--s5)" }}>
-          <div style={{
-            width: 32, height: 32, borderRadius: "var(--r-sm)", background: "var(--brand)",
-            color: "#fff", display: "grid", placeItems: "center", fontWeight: 700,
-          }}>e</div>
+    <div className={`shell ${menuOpen ? "is-open" : ""}`}>
+      <header className="shell-topbar">
+        <button className="shell-burger" onClick={() => setMenuOpen((v) => !v)}
+                aria-label="Abrir menú" aria-expanded={menuOpen}>☰</button>
+        <div className="shell-brand">
+          <div className="shell-logo">e</div>
+          <strong>{current.label}</strong>
+        </div>
+      </header>
+
+      <div className="shell-backdrop" onClick={() => setMenuOpen(false)} aria-hidden />
+
+      <aside className="shell-side">
+        <div className="shell-brand">
+          <div className="shell-logo">e</div>
           <strong>ezparking</strong>
         </div>
 
-        <nav style={{ display: "grid", gap: "var(--s1)" }}>
-          {NAV.map((n) => {
-            const active = n.id === view;
-            return (
-              <button key={n.id} onClick={() => setView(n.id)}
-                      aria-current={active ? "page" : undefined}
-                      style={{
-                        display: "flex", gap: "var(--s3)", alignItems: "center",
-                        padding: "10px var(--s3)", border: 0, borderRadius: "var(--r-sm)",
-                        background: active ? "var(--neutral-bg)" : "transparent",
-                        color: active ? "var(--brand-dark)" : "var(--text)",
-                        fontWeight: active ? 600 : 400, textAlign: "left", cursor: "pointer",
-                      }}>
-                <span aria-hidden>{n.icon}</span>{n.label}
-              </button>
-            );
-          })}
+        <nav className="shell-nav">
+          {NAV.map((n) => (
+            <button key={n.id} className={`shell-link ${n.id === view ? "is-active" : ""}`}
+                    onClick={() => go(n.id)} title={n.label}
+                    aria-current={n.id === view ? "page" : undefined}>
+              <span aria-hidden>{n.icon}</span>
+              <span className="shell-link-label">{n.label}</span>
+            </button>
+          ))}
         </nav>
 
-        <p style={{ marginTop: "auto", marginBottom: 0, color: "var(--text-muted)", fontSize: 12 }}>
-          v{version} · by {vendor}
-        </p>
+        <p className="shell-foot">v{version} · by {vendor}</p>
       </aside>
 
-      <main style={{ padding: "var(--s5)", overflow: "auto" }}>
+      <main className="shell-main">
         {view === "panel" ? (
           <DashboardView />
         ) : view === "vehiculos" ? (
@@ -70,16 +79,12 @@ export function AppShell({ version, vendor }: Props) {
           <ExpensesView />
         ) : view === "listanegra" ? (
           <BlacklistView />
+        ) : view === "reportes" ? (
+          <ReportsView />
         ) : (
           <>
             <h1 style={{ margin: "0 0 var(--s4)", fontSize: 20 }}>{current.label}</h1>
-            <div style={{
-              background: "var(--surface)", border: "1px solid var(--border)",
-              borderRadius: "var(--r-md)", padding: "var(--s5)", boxShadow: "var(--shadow)",
-              color: "var(--text-muted)",
-            }}>
-              {current.note}
-            </div>
+            <div className="shell-placeholder">{current.note}</div>
           </>
         )}
       </main>

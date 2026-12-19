@@ -6,7 +6,9 @@ import (
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
+	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
+	"github.com/4lcyon3/ezparking/internal/infra/export"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
 	"github.com/4lcyon3/ezparking/internal/infra/security"
 	"github.com/4lcyon3/ezparking/internal/infra/sqlite"
@@ -75,6 +77,16 @@ func (r *Runtime) ExpenseDeps() appexpense.Deps {
 		Hasher:       security.PINHasher{},
 		Audit:        sqlite.NewAuditWriter(r.DB),
 		Tx:           sqlite.NewTxManager(r.DB),
+		Clock:        platform.SystemClock{},
+	}
+}
+
+func (r *Runtime) ReportDeps() appreport.Deps {
+	return appreport.Deps{
+		Reports:      sqlite.NewReportRepo(r.DB),
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Renderer:     export.Renderer{},
+		Sink:         platform.ExportSink{},
 		Clock:        platform.SystemClock{},
 	}
 }

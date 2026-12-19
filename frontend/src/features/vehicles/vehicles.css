@@ -1,13 +1,13 @@
 /* ============ layout del módulo ============ */
-.veh { display: flex; flex-direction: column; gap: var(--s4); }
+.veh { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 
 .veh-head { display: flex; align-items: flex-end; gap: var(--s4); flex-wrap: wrap; }
-.veh-title { display: flex; align-items: baseline; gap: var(--s3); margin-right: auto; }
+.veh-title { display: flex; align-items: baseline; gap: var(--s3); margin-right: auto; min-width: 0; }
 .veh-title h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
 .veh-count {
   font-size: 12px; color: var(--text-muted); background: var(--neutral-bg);
   border: 1px solid var(--border); padding: 3px 10px; border-radius: 99px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 
 /* ============ controles ============ */
@@ -33,28 +33,35 @@
 
 .btn-primary:disabled, .btn-ghost:disabled, .btn-warn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
 
-:where(button, input, select):focus-visible {
+:where(button, input, select, textarea):focus-visible {
   outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--r-sm);
 }
 
-/* ============ barra de filtros ============ */
+/* ============ barra de filtros ============
+   Flex con wrap intrínseco: cada campo declara un ancho deseado, no un mínimo
+   rígido. Si no caben, bajan de línea. Los controles de acción (toggle y botón)
+   usan flex: 0 0 auto para no comprimirse nunca y seguir siendo clicables. */
 .filters {
-  display: grid;
-  grid-template-columns: minmax(200px, 1.4fr) minmax(160px, 1fr) minmax(170px, 1fr) auto auto;
-  gap: var(--s4); align-items: end;
+  display: flex; flex-wrap: wrap; align-items: flex-end;
+  gap: var(--s3) var(--s4);
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--r-md); padding: var(--s4);
   box-shadow: var(--shadow);
 }
-.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field {
+  display: flex; flex-direction: column; gap: 6px;
+  flex: 1 1 180px; min-width: 0;
+}
+.field-search { flex: 2 1 260px; }
 .field > label, .field-label {
   font-size: 11px; font-weight: 600; letter-spacing: .06em;
   text-transform: uppercase; color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 .filters input[type="text"], .filters input:not([type]), .filters select,
 .dialog input, .dialog select {
-  width: 100%; padding: 9px 11px; font: inherit; color: var(--text);
+  width: 100%; min-width: 0; padding: 9px 11px; font: inherit; color: var(--text);
   background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm);
   transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
 }
@@ -67,7 +74,7 @@
   border-color: var(--brand); box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
 }
 
-.input-wrap { position: relative; display: flex; align-items: center; }
+.input-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
 .input-icon { position: absolute; left: 10px; width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
 .input-wrap input { padding-left: 32px !important; padding-right: 30px !important; font-family: var(--font-mono); letter-spacing: .04em; }
 .input-clear {
@@ -77,11 +84,12 @@
 }
 .input-clear:hover { background: var(--incident-bg); color: #991b1b; }
 
-.field-toggle { justify-content: flex-end; }
-.switch { display: inline-flex; align-items: center; gap: var(--s2); cursor: pointer; padding: 7px 0; user-select: none; }
+/* El toggle nunca encoge: es el control que antes quedaba fuera de pantalla. */
+.field-toggle { flex: 0 0 auto; }
+.switch { display: inline-flex; align-items: center; gap: var(--s2); cursor: pointer; padding: 8px 0; user-select: none; }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .switch-track {
-  width: 38px; height: 22px; border-radius: 99px; background: var(--border);
+  width: 38px; height: 22px; flex: none; border-radius: 99px; background: var(--border);
   border: 1px solid #CBD5E1; position: relative; transition: background .16s ease, border-color .16s ease;
 }
 .switch-thumb {
@@ -93,13 +101,14 @@
 .switch input:checked + .switch-track .switch-thumb { transform: translateX(16px); }
 .switch input:focus-visible + .switch-track { outline: 2px solid var(--brand); outline-offset: 2px; }
 .switch-text { font-size: 13px; color: var(--text); white-space: nowrap; }
-.btn-reset { align-self: end; white-space: nowrap; }
+
+.btn-reset { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
 
 /* ============ tabla ============ */
 .grid-wrap {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--r-md); box-shadow: var(--shadow);
-  overflow: auto; max-height: calc(100vh - 330px); min-height: 220px;
+  overflow: auto; max-height: calc(100vh - 330px); min-height: 200px;
   transition: opacity .16s ease;
   scrollbar-width: thin; scrollbar-color: #CBD5E1 var(--neutral-bg);
 }
@@ -111,13 +120,19 @@
 .grid-wrap::-webkit-scrollbar-thumb:hover { background: var(--brand); }
 .grid-wrap::-webkit-scrollbar-corner { background: var(--neutral-bg); }
 
-.grid { width: 100%; min-width: 720px; border-collapse: separate; border-spacing: 0; }
+.grid { width: 100%; min-width: 680px; border-collapse: separate; border-spacing: 0; }
 .grid thead th {
   position: sticky; top: 0; z-index: 2; background: var(--surface);
   text-align: left; padding: 0; white-space: nowrap;
   box-shadow: inset 0 -1px 0 var(--border);
 }
-.grid thead th.th-actions { padding: 11px var(--s4); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.grid thead th.th-actions,
+.grid thead th.th-plain {
+  padding: 11px var(--s4); font-size: 11px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted);
+}
+.grid thead th.th-center { text-align: center; }
+.grid thead th.th-right { text-align: right; }
 
 .th-sort {
   width: 100%; display: flex; align-items: center; gap: 6px;
@@ -142,15 +157,19 @@
   border-radius: var(--r-sm); border: 1px solid var(--border);
   background: linear-gradient(160deg, #FFFFFF 0%, var(--neutral-bg) 100%);
 }
+.veh-icon.lg { width: 46px; height: 46px; font-size: 25px; }
 .veh-name { font-weight: 600; }
 .cell-plate { font-size: 15px; }
 .mono { font-family: var(--font-mono); font-weight: 600; letter-spacing: .03em; }
 .tabular { font-variant-numeric: tabular-nums; }
 .muted { color: var(--text-muted); font-size: 12px; }
 .cell-actions { text-align: right; }
+.cell-center { text-align: center; }
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.row-actions-center { justify-content: center; }
 
 .badge {
-  display: inline-block; padding: 4px 11px; border-radius: 99px;
+  display: inline-block; padding: 3px 10px; border-radius: 99px;
   font-size: 12px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
 }
 .badge-parked { background: var(--parked-bg); color: #92400e; border-color: #FDE68A; }
@@ -176,7 +195,7 @@
 .alert-warn { background: var(--parked-bg); color: #92400e; border-color: #FDE68A; }
 
 /* ============ paginación ============ */
-.pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
 .pager-actions { display: flex; gap: var(--s2); }
 
 /* ============ diálogo ============ */
@@ -211,29 +230,27 @@
 .preview {
   margin-top: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-sm);
   background: linear-gradient(135deg, #EFF6FF 0%, var(--neutral-bg) 100%);
-  border: 1px solid #DBEAFE; display: grid; gap: 3px;
+  border: 1px solid #DBEAFE; display: grid; gap: 2px;
 }
 .preview strong { color: var(--brand-dark); }
 .preview span { font-size: 12px; color: var(--text-muted); }
 
-.actions { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s4); }
+.actions { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s4); flex-wrap: wrap; }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
 
-/* ============ responsive ============ */
-@media (max-width: 1080px) {
-  .filters { grid-template-columns: 1fr 1fr; }
-  .field-search { grid-column: 1 / -1; }
-  .btn-reset { justify-self: start; }
-}
-@media (max-width: 640px) {
-  .filters { grid-template-columns: 1fr; }
+/* ============ responsive ============
+   Solo se ajustan preferencias de reparto: el wrap ya resuelve el encaje. */
+@media (max-width: 760px) {
+  .field, .field-search { flex: 1 1 100%; }
+  .btn-reset { margin-left: 0; width: 100%; }
   .veh-head { align-items: stretch; }
   .btn-new { width: 100%; justify-content: center; }
   .grid-wrap { max-height: none; }
   .pager { flex-direction: column; align-items: stretch; }
   .pager-actions { justify-content: space-between; }
+  .dialog { padding: var(--s4); }
 }
 
 @media (prefers-reduced-motion: reduce) {

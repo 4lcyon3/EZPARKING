@@ -40,4 +40,5 @@ var (
 	ErrExpenseNotFound          = errors.New("egreso no encontrado")
 	ErrExpenseAlreadyVoided     = errors.New("el egreso ya está anulado")
 	ErrExpenseReasonRequired    = errors.New("el motivo de anulación del egreso es obligatorio")
+	ErrInvalidReportFormat      = errors.New("formato de exportación no soportado")
 )

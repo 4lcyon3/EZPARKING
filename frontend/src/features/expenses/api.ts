@@ -1,5 +1,6 @@
 import { ExpenseService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
 import { toAppError, type AppError } from "../../lib/errors";
+import { toISO } from "../../lib/dates";
 
 export { toAppError, type AppError };
 
@@ -60,16 +61,6 @@ export const expenseApi = {
   void: (r: VoidReq) => ExpenseService.Void(r) as Promise<void>,
 };
 
-// toISO convierte una fecha del calendario local a instante UTC. El borde
-// "hasta" es exclusivo: se suma un día para incluir la jornada completa.
-export function toISO(date: string, endExclusive = false): string {
-  if (!date) return "";
-  const [y, m, d] = date.split("-").map(Number);
-  const base = new Date(y, m - 1, d);
-  if (endExclusive) base.setDate(base.getDate() + 1);
-  return base.toISOString();
-}
-
 // toMinor pasa de la cantidad escrita por el administrador a unidades mínimas.
 // Se redondea al entero más cercano: el dinero nunca viaja en float.
 export function toMinor(value: string, digits: number): number {
@@ -77,3 +68,4 @@ export function toMinor(value: string, digits: number): number {
   if (!Number.isFinite(n)) return 0;
   return Math.round(n * 10 ** digits);
 }
+export { toISO };

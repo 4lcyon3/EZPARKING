@@ -47,6 +47,7 @@ var errorCodes = map[error]string{
 	domain.ErrExpenseNotFound:          "EXPENSE_NOT_FOUND",
 	domain.ErrExpenseAlreadyVoided:     "EXPENSE_ALREADY_VOIDED",
 	domain.ErrExpenseReasonRequired:    "EXPENSE_REASON_REQUIRED",
+	domain.ErrInvalidReportFormat:      "REPORT_FORMAT_INVALID",
 }
 
 // MarshalError se conecta a application.Options.MarshalError: la interfaz recibe

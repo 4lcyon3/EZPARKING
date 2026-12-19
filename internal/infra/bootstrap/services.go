@@ -4,6 +4,7 @@ import (
 	"github.com/4lcyon3/ezparking/internal/app/billing"
 	appblacklist "github.com/4lcyon3/ezparking/internal/app/blacklist"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
+	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
 	"github.com/4lcyon3/ezparking/internal/infra/security"
@@ -55,4 +56,12 @@ func (r *Runtime) BlacklistDeps() *appblacklist.Service {
 		sqlite.NewAuditWriter(r.DB),
 		platform.SystemClock{},
 	)
+}
+
+func (r *Runtime) MetricsDeps() appmetrics.Deps {
+	return appmetrics.Deps{
+		Metrics:      sqlite.NewMetricsRepo(r.DB),
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Clock:        platform.SystemClock{},
+	}
 }

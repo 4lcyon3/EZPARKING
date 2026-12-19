@@ -35,4 +35,5 @@ var (
 	ErrStayAlreadyWithdrawn     = errors.New("el vehículo ya fue retirado")
 	ErrBlacklistInvalid         = errors.New("el registro de la lista negra no es válido")
 	ErrBlacklistMissing         = errors.New("la placa no figura en la lista negra")
+	ErrInvalidRange             = errors.New("el rango de tiempo solicitado no es válido")
 )

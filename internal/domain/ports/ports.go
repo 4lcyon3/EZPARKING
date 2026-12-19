@@ -8,6 +8,7 @@ import (
 
 	"github.com/4lcyon3/ezparking/internal/domain/blacklist"
 	"github.com/4lcyon3/ezparking/internal/domain/installation"
+	"github.com/4lcyon3/ezparking/internal/domain/metrics"
 	"github.com/4lcyon3/ezparking/internal/domain/payment"
 	"github.com/4lcyon3/ezparking/internal/domain/settings"
 	"github.com/4lcyon3/ezparking/internal/domain/stay"
@@ -123,4 +124,19 @@ type WithdrawalRepository interface {
 
 type BlacklistChecker interface {
 	Lookup(ctx context.Context, plate vehicle.Plate) (string, bool, error)
+}
+
+// PaymentSample es una fila mínima para construir la serie temporal.
+type PaymentSample struct {
+	At         time.Time
+	Kind       string // "COBRO" o "ANULACION"
+	TotalMinor int64
+}
+
+type MetricsRepository interface {
+	InsideNow(ctx context.Context) (int, error)
+	ExitedBetween(ctx context.Context, from, to time.Time) (int, error)
+	TheftsBetween(ctx context.Context, from, to time.Time) (int, error)
+	MoneyBetween(ctx context.Context, from, to time.Time) (metrics.MoneyTotals, error)
+	PaymentsBetween(ctx context.Context, from, to time.Time) ([]PaymentSample, error)
 }

@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { VehiclesView } from "../features/vehicles/VehiclesView";
 import { BlacklistView } from "../features/blacklist/BlacklistView";
+import { DashboardView } from "../features/dashboard/DashboardView";
 
 const NAV = [
-  { id: "panel", label: "Panel", icon: "📊", note: "Los indicadores y el gráfico llegan en la Fase 6." },
+  { id: "panel", label: "Panel", icon: "📊", note: "" },
   { id: "vehiculos", label: "Vehículos", icon: "🚗", note: "" },
   { id: "tarifas", label: "Tarifas", icon: "💲", note: "El editor de tarifas por tramos llega en la Fase 7." },
   { id: "listanegra", label: "Lista negra", icon: "⛔", note: "" },
-  { id: "reportes", label: "Reportes", icon: "📈", note: "Los reportes y la exportación llegan en la Fase 6." },
+  { id: "reportes", label: "Reportes", icon: "📈", note: "Los reportes y la exportación llegan en la Fase 6B." },
   { id: "config", label: "Configuración", icon: "⚙️", note: "La configuración general llega en la Fase 7." },
 ] as const;
 
@@ -16,6 +17,7 @@ type ViewId = (typeof NAV)[number]["id"];
 type Props = { version: string; vendor: string };
 
 export function AppShell({ version, vendor }: Props) {
+  // Se abre en Vehículos: el operador entra a registrar, no a mirar estadísticas.
   const [view, setView] = useState<ViewId>("vehiculos");
   const current = NAV.find((n) => n.id === view) ?? NAV[0];
 
@@ -37,19 +39,15 @@ export function AppShell({ version, vendor }: Props) {
           {NAV.map((n) => {
             const active = n.id === view;
             return (
-              <button
-                key={n.id}
-                onClick={() => setView(n.id)}
-                aria-current={active ? "page" : undefined}
-                style={{
-                  display: "flex", gap: "var(--s3)", alignItems: "center",
-                  padding: "10px var(--s3)", border: 0, borderRadius: "var(--r-sm)",
-                  background: active ? "var(--neutral-bg)" : "transparent",
-                  color: active ? "var(--brand-dark)" : "var(--text)",
-                  fontWeight: active ? 600 : 400,
-                  textAlign: "left", cursor: "pointer",
-                }}
-              >
+              <button key={n.id} onClick={() => setView(n.id)}
+                      aria-current={active ? "page" : undefined}
+                      style={{
+                        display: "flex", gap: "var(--s3)", alignItems: "center",
+                        padding: "10px var(--s3)", border: 0, borderRadius: "var(--r-sm)",
+                        background: active ? "var(--neutral-bg)" : "transparent",
+                        color: active ? "var(--brand-dark)" : "var(--text)",
+                        fontWeight: active ? 600 : 400, textAlign: "left", cursor: "pointer",
+                      }}>
                 <span aria-hidden>{n.icon}</span>{n.label}
               </button>
             );
@@ -62,7 +60,9 @@ export function AppShell({ version, vendor }: Props) {
       </aside>
 
       <main style={{ padding: "var(--s5)", overflow: "auto" }}>
-        {view === "vehiculos" ? (
+        {view === "panel" ? (
+          <DashboardView />
+        ) : view === "vehiculos" ? (
           <VehiclesView />
         ) : view === "listanegra" ? (
           <BlacklistView />

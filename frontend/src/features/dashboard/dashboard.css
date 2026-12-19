@@ -1,0 +1,64 @@
+/* ============ selector de rango ============ */
+.range-bar { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.range-chip {
+  font: inherit; font-size: 13px; cursor: pointer;
+  padding: 7px 14px; border-radius: 99px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-muted);
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.range-chip:hover { border-color: #C7D2E4; color: var(--text); }
+.range-chip.is-on {
+  background: #EFF6FF; border-color: var(--brand); color: var(--brand-dark); font-weight: 600;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .1);
+}
+
+/* ============ tarjetas de indicadores ============ */
+.kpi-grid {
+  display: grid; gap: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  transition: opacity .16s ease;
+}
+.kpi-grid.is-loading { opacity: .62; }
+
+.kpi {
+  display: grid; gap: 6px; padding: var(--s4);
+  background: var(--surface); border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: var(--r-md); box-shadow: var(--shadow);
+  transition: transform .14s ease, box-shadow .14s ease;
+}
+.kpi:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(15,23,42,.06), 0 12px 28px rgba(15,23,42,.08); }
+
+.kpi-top { display: flex; align-items: center; gap: var(--s2); }
+.kpi-icon { font-size: 18px; line-height: 1; }
+.kpi-label {
+  font-size: 11px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.kpi-value { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; }
+.kpi-hint { font-size: 11.5px; color: var(--text-muted); }
+
+.kpi-brand { border-left-color: var(--brand); }
+.kpi-paid { border-left-color: var(--paid); }
+.kpi-incident { border-left-color: var(--incident); }
+.kpi-parked { border-left-color: var(--parked); }
+.kpi-neutral { border-left-color: var(--neutral); }
+
+.kpi-brand .kpi-value { color: var(--brand-dark); }
+.kpi-incident .kpi-value { color: #991b1b; }
+.kpi-paid .kpi-value { color: #166534; }
+
+/* ============ gráfico ============ */
+.chart-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-md); box-shadow: var(--shadow); padding: var(--s4);
+}
+.chart-head { display: grid; gap: 2px; margin-bottom: var(--s3); }
+.chart-head h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+.chart-canvas { width: 100%; height: 320px; }
+.chart-empty { margin: var(--s3) 0 0; text-align: center; }
+
+@media (max-width: 640px) {
+  .kpi-value { font-size: 24px; }
+  .chart-canvas { height: 260px; }
+}

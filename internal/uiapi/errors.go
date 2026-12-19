@@ -42,6 +42,7 @@ var errorCodes = map[error]string{
 	domain.ErrWithdrawalReasonRequired: "WITHDRAWAL_REASON_REQUIRED",
 	domain.ErrBlacklistInvalid:         "BLACKLIST_INVALID",
 	domain.ErrBlacklistMissing:         "BLACKLIST_NOT_FOUND",
+	domain.ErrInvalidRange:             "INVALID_RANGE",
 }
 
 // MarshalError se conecta a application.Options.MarshalError: la interfaz recibe

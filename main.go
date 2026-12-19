@@ -9,6 +9,7 @@ import (
 
 	"github.com/4lcyon3/ezparking/internal/app/billing"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
+	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/bootstrap"
 	"github.com/4lcyon3/ezparking/internal/uiapi"
@@ -46,6 +47,7 @@ func main() {
 	billingSvc := billing.New(rt.BillingDeps())
 	withdrawalSvc := appwithdrawal.New(rt.WithdrawalDeps())
 	blacklistSvc := rt.BlacklistDeps()
+	dashboardSvc := appmetrics.New(rt.MetricsDeps())
 
 	app := application.New(application.Options{
 		Name:        "ezparking",
@@ -57,6 +59,7 @@ func main() {
 			application.NewService(uiapi.NewBillingService(billingSvc)),
 			application.NewService(uiapi.NewWithdrawalService(withdrawalSvc)),
 			application.NewService(uiapi.NewBlacklistService(blacklistSvc)),
+			application.NewService(uiapi.NewDashboardService(dashboardSvc)),
 		},
 		MarshalError: uiapi.MarshalError,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},

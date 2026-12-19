@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/4lcyon3/ezparking/internal/domain/blacklist"
+	"github.com/4lcyon3/ezparking/internal/domain/expense"
 	"github.com/4lcyon3/ezparking/internal/domain/installation"
 	"github.com/4lcyon3/ezparking/internal/domain/metrics"
 	"github.com/4lcyon3/ezparking/internal/domain/payment"
@@ -139,4 +140,12 @@ type MetricsRepository interface {
 	TheftsBetween(ctx context.Context, from, to time.Time) (int, error)
 	MoneyBetween(ctx context.Context, from, to time.Time) (metrics.MoneyTotals, error)
 	PaymentsBetween(ctx context.Context, from, to time.Time) ([]PaymentSample, error)
+}
+
+type ExpenseRepository interface {
+	Insert(ctx context.Context, e *expense.Expense) error
+	Get(ctx context.Context, id int64) (*expense.Expense, error)
+	Void(ctx context.Context, id int64, reason string, at time.Time) error
+	List(ctx context.Context, f expense.Filter) (expense.Page, error)
+	Categories(ctx context.Context) ([]expense.Category, error)
 }

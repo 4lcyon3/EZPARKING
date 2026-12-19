@@ -142,3 +142,16 @@ WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?);
 SELECT * FROM blacklist
 WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?)
 ORDER BY creado_utc DESC LIMIT ? OFFSET ?;
+
+-- ========== Egresos ==========
+
+-- name: InsertExpense :execlastid
+INSERT INTO expenses(concepto, category_id, monto_minor, currency_code, hora_utc, observaciones, operador)
+VALUES(?,?,?,?,?,?,?);
+
+-- name: VoidExpense :execrows
+UPDATE expenses SET anulado = 1, motivo_anulacion = ?, anulado_utc = ?
+WHERE id = ? AND anulado = 0;
+
+-- name: ListExpenseCategories :many
+SELECT * FROM expense_categories WHERE activo = 1 ORDER BY nombre;

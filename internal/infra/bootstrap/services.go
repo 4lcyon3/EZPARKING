@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"github.com/4lcyon3/ezparking/internal/app/billing"
 	appblacklist "github.com/4lcyon3/ezparking/internal/app/blacklist"
+	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
@@ -62,6 +63,18 @@ func (r *Runtime) MetricsDeps() appmetrics.Deps {
 	return appmetrics.Deps{
 		Metrics:      sqlite.NewMetricsRepo(r.DB),
 		Installation: sqlite.NewInstallationRepo(r.DB),
+		Clock:        platform.SystemClock{},
+	}
+}
+
+func (r *Runtime) ExpenseDeps() appexpense.Deps {
+	return appexpense.Deps{
+		Expenses:     sqlite.NewExpenseRepo(r.DB),
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Settings:     sqlite.NewSettingsRepo(r.DB),
+		Hasher:       security.PINHasher{},
+		Audit:        sqlite.NewAuditWriter(r.DB),
+		Tx:           sqlite.NewTxManager(r.DB),
 		Clock:        platform.SystemClock{},
 	}
 }

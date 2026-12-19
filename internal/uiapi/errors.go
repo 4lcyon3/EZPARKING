@@ -43,6 +43,10 @@ var errorCodes = map[error]string{
 	domain.ErrBlacklistInvalid:         "BLACKLIST_INVALID",
 	domain.ErrBlacklistMissing:         "BLACKLIST_NOT_FOUND",
 	domain.ErrInvalidRange:             "INVALID_RANGE",
+	domain.ErrExpenseInvalid:           "EXPENSE_INVALID",
+	domain.ErrExpenseNotFound:          "EXPENSE_NOT_FOUND",
+	domain.ErrExpenseAlreadyVoided:     "EXPENSE_ALREADY_VOIDED",
+	domain.ErrExpenseReasonRequired:    "EXPENSE_REASON_REQUIRED",
 }
 
 // MarshalError se conecta a application.Options.MarshalError: la interfaz recibe

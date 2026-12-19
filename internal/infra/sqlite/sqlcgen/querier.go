@@ -24,6 +24,8 @@ type Querier interface {
 	GetTariffScheme(ctx context.Context, id int64) (TariffScheme, error)
 	GetTariffVersion(ctx context.Context, id int64) (TariffSchemeVersion, error)
 	GetVehicleType(ctx context.Context, id int64) (VehicleType, error)
+	// ========== Egresos ==========
+	InsertExpense(ctx context.Context, arg InsertExpenseParams) (int64, error)
 	InsertPayment(ctx context.Context, arg InsertPaymentParams) (int64, error)
 	InsertPaymentPenalty(ctx context.Context, arg InsertPaymentPenaltyParams) error
 	InsertReversal(ctx context.Context, arg InsertReversalParams) (int64, error)
@@ -34,6 +36,7 @@ type Querier interface {
 	InsertWithdrawal(ctx context.Context, arg InsertWithdrawalParams) (int64, error)
 	LatestTariffVersion(ctx context.Context, schemeID int64) (TariffSchemeVersion, error)
 	ListBlacklist(ctx context.Context, arg ListBlacklistParams) ([]Blacklist, error)
+	ListExpenseCategories(ctx context.Context) ([]ExpenseCategory, error)
 	ListPaymentMethods(ctx context.Context) ([]PaymentMethod, error)
 	ListPaymentPenalties(ctx context.Context, paymentID int64) ([]PaymentPenalty, error)
 	ListPenalties(ctx context.Context) ([]Penalty, error)
@@ -51,6 +54,7 @@ type Querier interface {
 	UpdateStayDetails(ctx context.Context, arg UpdateStayDetailsParams) (int64, error)
 	// ========== Lista negra ==========
 	UpsertBlacklist(ctx context.Context, arg UpsertBlacklistParams) (int64, error)
+	VoidExpense(ctx context.Context, arg VoidExpenseParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

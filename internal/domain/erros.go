@@ -36,4 +36,8 @@ var (
 	ErrBlacklistInvalid         = errors.New("el registro de la lista negra no es válido")
 	ErrBlacklistMissing         = errors.New("la placa no figura en la lista negra")
 	ErrInvalidRange             = errors.New("el rango de tiempo solicitado no es válido")
+	ErrExpenseInvalid           = errors.New("el egreso no es válido: revisa concepto, categoría e importe")
+	ErrExpenseNotFound          = errors.New("egreso no encontrado")
+	ErrExpenseAlreadyVoided     = errors.New("el egreso ya está anulado")
+	ErrExpenseReasonRequired    = errors.New("el motivo de anulación del egreso es obligatorio")
 )

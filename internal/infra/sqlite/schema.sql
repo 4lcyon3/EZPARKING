@@ -17,7 +17,7 @@ CREATE TABLE expenses(
   category_id INTEGER REFERENCES expense_categories(id),
   monto_minor INTEGER NOT NULL CHECK(monto_minor>0),
   currency_code TEXT NOT NULL CHECK(length(currency_code)=3),
-  hora_utc TEXT NOT NULL, observaciones TEXT, operador TEXT);
+  hora_utc TEXT NOT NULL, observaciones TEXT, operador TEXT, anulado INTEGER NOT NULL DEFAULT 0 CHECK(anulado IN(0,1)), motivo_anulacion TEXT, anulado_utc TEXT);
 
 CREATE TABLE incidents(
   id INTEGER PRIMARY KEY, stay_id INTEGER NOT NULL REFERENCES stays(id),
@@ -146,5 +146,5 @@ CREATE VIEW v_movimientos AS
          CASE tipo WHEN 'COBRO' THEN 'INGRESO' ELSE 'ANULACION' END AS clase,
          total_minor AS monto, currency_code FROM payments
   UNION ALL
-  SELECT hora_utc, 'EGRESO', -monto_minor, currency_code FROM expenses;
+  SELECT hora_utc, 'EGRESO', -monto_minor, currency_code FROM expenses WHERE anulado = 0;
 

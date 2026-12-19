@@ -286,6 +286,39 @@ func (q *Queries) GetVehicleType(ctx context.Context, id int64) (VehicleType, er
 	return i, err
 }
 
+const insertExpense = `-- name: InsertExpense :execlastid
+
+INSERT INTO expenses(concepto, category_id, monto_minor, currency_code, hora_utc, observaciones, operador)
+VALUES(?,?,?,?,?,?,?)
+`
+
+type InsertExpenseParams struct {
+	Concepto      string         `json:"concepto"`
+	CategoryID    sql.NullInt64  `json:"category_id"`
+	MontoMinor    int64          `json:"monto_minor"`
+	CurrencyCode  string         `json:"currency_code"`
+	HoraUtc       string         `json:"hora_utc"`
+	Observaciones sql.NullString `json:"observaciones"`
+	Operador      sql.NullString `json:"operador"`
+}
+
+// ========== Egresos ==========
+func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, insertExpense,
+		arg.Concepto,
+		arg.CategoryID,
+		arg.MontoMinor,
+		arg.CurrencyCode,
+		arg.HoraUtc,
+		arg.Observaciones,
+		arg.Operador,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.LastInsertId()
+}
+
 const insertPayment = `-- name: InsertPayment :execlastid
 INSERT INTO payments (
   stay_id, tipo, idempotency_key, hora_corte_utc, currency_code,
@@ -519,6 +552,33 @@ func (q *Queries) ListBlacklist(ctx context.Context, arg ListBlacklistParams) ([
 			&i.CreadoUtc,
 			&i.Activo,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpenseCategories = `-- name: ListExpenseCategories :many
+SELECT id, nombre, activo FROM expense_categories WHERE activo = 1 ORDER BY nombre
+`
+
+func (q *Queries) ListExpenseCategories(ctx context.Context) ([]ExpenseCategory, error) {
+	rows, err := q.db.QueryContext(ctx, listExpenseCategories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExpenseCategory
+	for rows.Next() {
+		var i ExpenseCategory
+		if err := rows.Scan(&i.ID, &i.Nombre, &i.Activo); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -919,4 +979,23 @@ func (q *Queries) UpsertBlacklist(ctx context.Context, arg UpsertBlacklistParams
 		return 0, err
 	}
 	return result.LastInsertId()
+}
+
+const voidExpense = `-- name: VoidExpense :execrows
+UPDATE expenses SET anulado = 1, motivo_anulacion = ?, anulado_utc = ?
+WHERE id = ? AND anulado = 0
+`
+
+type VoidExpenseParams struct {
+	MotivoAnulacion sql.NullString `json:"motivo_anulacion"`
+	AnuladoUtc      sql.NullString `json:"anulado_utc"`
+	ID              int64          `json:"id"`
+}
+
+func (q *Queries) VoidExpense(ctx context.Context, arg VoidExpenseParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, voidExpense, arg.MotivoAnulacion, arg.AnuladoUtc, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

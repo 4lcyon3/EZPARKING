@@ -29,14 +29,17 @@ type Blacklist struct {
 }
 
 type Expense struct {
-	ID            int64          `json:"id"`
-	Concepto      string         `json:"concepto"`
-	CategoryID    sql.NullInt64  `json:"category_id"`
-	MontoMinor    int64          `json:"monto_minor"`
-	CurrencyCode  string         `json:"currency_code"`
-	HoraUtc       string         `json:"hora_utc"`
-	Observaciones sql.NullString `json:"observaciones"`
-	Operador      sql.NullString `json:"operador"`
+	ID              int64          `json:"id"`
+	Concepto        string         `json:"concepto"`
+	CategoryID      sql.NullInt64  `json:"category_id"`
+	MontoMinor      int64          `json:"monto_minor"`
+	CurrencyCode    string         `json:"currency_code"`
+	HoraUtc         string         `json:"hora_utc"`
+	Observaciones   sql.NullString `json:"observaciones"`
+	Operador        sql.NullString `json:"operador"`
+	Anulado         int64          `json:"anulado"`
+	MotivoAnulacion sql.NullString `json:"motivo_anulacion"`
+	AnuladoUtc      sql.NullString `json:"anulado_utc"`
 }
 
 type ExpenseCategory struct {

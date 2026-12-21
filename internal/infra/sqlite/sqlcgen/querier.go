@@ -24,17 +24,20 @@ type Querier interface {
 	GetTariffScheme(ctx context.Context, id int64) (TariffScheme, error)
 	GetTariffVersion(ctx context.Context, id int64) (TariffSchemeVersion, error)
 	GetVehicleType(ctx context.Context, id int64) (VehicleType, error)
-	// ========== Egresos ==========
 	InsertExpense(ctx context.Context, arg InsertExpenseParams) (int64, error)
 	InsertPayment(ctx context.Context, arg InsertPaymentParams) (int64, error)
 	InsertPaymentPenalty(ctx context.Context, arg InsertPaymentPenaltyParams) error
 	InsertReversal(ctx context.Context, arg InsertReversalParams) (int64, error)
 	// Consultas de ezparking. Fuente unica para sqlc.
-	// Los nombres de consulta deben ser unicos: sqlc genera un metodo Go por nombre.
-	// El listado con filtros dinamicos y los UPDATE de retiro se escriben a mano en Go.
+	// Regla de formato: cada SELECT en UNA sola linea. sqlc expande el asterisco
+	// y, con clausulas partidas en varias lineas, puede concatenar tokens.
 	InsertStay(ctx context.Context, arg InsertStayParams) (int64, error)
+	InsertTariffScheme(ctx context.Context, arg InsertTariffSchemeParams) (int64, error)
+	InsertTariffTier(ctx context.Context, arg InsertTariffTierParams) error
+	InsertTariffVersion(ctx context.Context, arg InsertTariffVersionParams) (int64, error)
 	InsertWithdrawal(ctx context.Context, arg InsertWithdrawalParams) (int64, error)
 	LatestTariffVersion(ctx context.Context, schemeID int64) (TariffSchemeVersion, error)
+	ListAllTariffSchemes(ctx context.Context) ([]TariffScheme, error)
 	ListBlacklist(ctx context.Context, arg ListBlacklistParams) ([]Blacklist, error)
 	ListExpenseCategories(ctx context.Context) ([]ExpenseCategory, error)
 	ListPaymentMethods(ctx context.Context) ([]PaymentMethod, error)
@@ -48,11 +51,13 @@ type Querier interface {
 	MarkStayPaid(ctx context.Context, id int64) (int64, error)
 	MarkStayPaidAndOut(ctx context.Context, arg MarkStayPaidAndOutParams) (int64, error)
 	MarkStayReopened(ctx context.Context, id int64) (int64, error)
+	NextTariffVersionNumber(ctx context.Context, schemeID int64) (int64, error)
 	NextTicketNumber(ctx context.Context) (int64, error)
 	ReactivateBlacklist(ctx context.Context, arg ReactivateBlacklistParams) (int64, error)
 	RevertWithdrawal(ctx context.Context, arg RevertWithdrawalParams) (int64, error)
+	SetTariffSchemeActive(ctx context.Context, arg SetTariffSchemeActiveParams) (int64, error)
 	UpdateStayDetails(ctx context.Context, arg UpdateStayDetailsParams) (int64, error)
-	// ========== Lista negra ==========
+	UpdateTariffScheme(ctx context.Context, arg UpdateTariffSchemeParams) (int64, error)
 	UpsertBlacklist(ctx context.Context, arg UpsertBlacklistParams) (int64, error)
 	VoidExpense(ctx context.Context, arg VoidExpenseParams) (int64, error)
 }

@@ -39,6 +39,18 @@ type TariffRepository interface {
 	ListSchemes(ctx context.Context) ([]tariff.Scheme, error)
 	SchemeByID(ctx context.Context, id int64) (*tariff.Scheme, error)
 	LatestVersion(ctx context.Context, schemeID int64) (*tariff.Version, error)
+
+	// Escritura. PublishVersion siempre crea una versión nueva: las publicadas
+	// son inmutables porque los snapshots de las estancias apuntan a ellas.
+	ListAllSchemes(ctx context.Context) ([]tariff.Scheme, error)
+	InsertScheme(ctx context.Context, s *tariff.Scheme) error
+	UpdateScheme(ctx context.Context, s *tariff.Scheme) error
+	SetSchemeActive(ctx context.Context, id int64, active bool) error
+	PublishVersion(ctx context.Context, schemeID int64, tiers []tariff.Tier, at time.Time) (*tariff.Version, error)
+
+	CountSchemeUsage(ctx context.Context, schemeID int64) (int, error)
+	CountSchemeInside(ctx context.Context, schemeID int64) (int, error)
+	DeleteScheme(ctx context.Context, schemeID int64) error
 }
 
 type PaymentRepository interface {

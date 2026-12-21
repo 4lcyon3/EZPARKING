@@ -6,6 +6,7 @@ import (
 
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	"github.com/4lcyon3/ezparking/internal/domain"
+	"github.com/4lcyon3/ezparking/internal/domain/pricing"
 )
 
 type appError struct {
@@ -48,6 +49,13 @@ var errorCodes = map[error]string{
 	domain.ErrExpenseAlreadyVoided:     "EXPENSE_ALREADY_VOIDED",
 	domain.ErrExpenseReasonRequired:    "EXPENSE_REASON_REQUIRED",
 	domain.ErrInvalidReportFormat:      "REPORT_FORMAT_INVALID",
+	domain.ErrTariffNameRequired:       "TARIFF_NAME_REQUIRED",
+	pricing.ErrEmptyTariff:             "TARIFF_EMPTY",
+	pricing.ErrInvalidTier:             "TARIFF_TIER_INVALID",
+	pricing.ErrNotTotal:                "TARIFF_NOT_TOTAL",
+	pricing.ErrBadClock:                "TARIFF_CLOCK_INVALID",
+	domain.ErrTariffInUse:              "TARIFF_IN_USE",
+	domain.ErrTariffInside:             "TARIFF_INSIDE",
 }
 
 // MarshalError se conecta a application.Options.MarshalError: la interfaz recibe

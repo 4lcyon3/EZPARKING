@@ -7,6 +7,7 @@ import (
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
+	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/export"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
@@ -87,6 +88,17 @@ func (r *Runtime) ReportDeps() appreport.Deps {
 		Installation: sqlite.NewInstallationRepo(r.DB),
 		Renderer:     export.Renderer{},
 		Sink:         platform.ExportSink{},
+		Clock:        platform.SystemClock{},
+	}
+}
+
+func (r *Runtime) TariffDeps() apptariff.Deps {
+	return apptariff.Deps{
+		Tariffs:      sqlite.NewTariffRepo(r.DB),
+		Types:        sqlite.NewVehicleTypeRepo(r.DB),
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Audit:        sqlite.NewAuditWriter(r.DB),
+		Tx:           sqlite.NewTxManager(r.DB),
 		Clock:        platform.SystemClock{},
 	}
 }

@@ -208,3 +208,11 @@ func recurringSegment(t tariff.Tier, from, to time.Time, order int) Segment {
 	seg.AmountMinor = t.PriceMinor * int64(seg.Units)
 	return seg
 }
+
+// Validate expone las mismas reglas que aplica Calculate, para que el editor
+// pueda rechazar una tarifa inválida antes de publicarla. Una sola fuente de
+// verdad: si el motor acepta los tramos, el cobro podrá calcularse.
+func Validate(tiers []tariff.Tier) error {
+	_, err := normalize(tiers)
+	return err
+}

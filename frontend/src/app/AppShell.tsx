@@ -4,13 +4,14 @@ import { BlacklistView } from "../features/blacklist/BlacklistView";
 import { DashboardView } from "../features/dashboard/DashboardView";
 import { ExpensesView } from "../features/expenses/ExpensesView";
 import { ReportsView } from "../features/reports/ReportsView";
+import { TariffsView } from "../features/tariffs/TariffsView";
 import "./app-shell.css";
 
 const NAV = [
   { id: "panel", label: "Panel", icon: "📊", note: "" },
   { id: "vehiculos", label: "Vehículos", icon: "🚗", note: "" },
   { id: "egresos", label: "Egresos", icon: "🧾", note: "" },
-  { id: "tarifas", label: "Tarifas", icon: "💲", note: "El editor de tarifas por tramos llega en la Fase 7." },
+  { id: "tarifas", label: "Tarifas", icon: "💲", note: "" },
   { id: "listanegra", label: "Lista negra", icon: "⛔", note: "" },
   { id: "reportes", label: "Reportes", icon: "📈", note: "" },
   { id: "config", label: "Configuración", icon: "⚙️", note: "La configuración general llega en la Fase 7." },
@@ -77,6 +78,8 @@ export function AppShell({ version, vendor }: Props) {
           <VehiclesView />
         ) : view === "egresos" ? (
           <ExpensesView />
+        ) : view === "tarifas" ? (
+          <TariffsView />
         ) : view === "listanegra" ? (
           <BlacklistView />
         ) : view === "reportes" ? (

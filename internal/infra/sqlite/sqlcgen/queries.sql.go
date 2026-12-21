@@ -11,8 +11,7 @@ import (
 )
 
 const countBlacklist = `-- name: CountBlacklist :one
-SELECT COUNT(*) FROM blacklist
-WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?)
+SELECT COUNT(*) FROM blacklist WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?)
 `
 
 type CountBlacklistParams struct {
@@ -287,9 +286,7 @@ func (q *Queries) GetVehicleType(ctx context.Context, id int64) (VehicleType, er
 }
 
 const insertExpense = `-- name: InsertExpense :execlastid
-
-INSERT INTO expenses(concepto, category_id, monto_minor, currency_code, hora_utc, observaciones, operador)
-VALUES(?,?,?,?,?,?,?)
+INSERT INTO expenses (concepto, category_id, monto_minor, currency_code, hora_utc, observaciones, operador) VALUES (?,?,?,?,?,?,?)
 `
 
 type InsertExpenseParams struct {
@@ -302,7 +299,6 @@ type InsertExpenseParams struct {
 	Operador      sql.NullString `json:"operador"`
 }
 
-// ========== Egresos ==========
 func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, insertExpense,
 		arg.Concepto,
@@ -320,10 +316,7 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) (i
 }
 
 const insertPayment = `-- name: InsertPayment :execlastid
-INSERT INTO payments (
-  stay_id, tipo, idempotency_key, hora_corte_utc, currency_code,
-  tarifa_minor, penalidades_minor, total_minor, method_id, referencia, desglose_json, operador
-) VALUES (?, 'COBRO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO payments (stay_id, tipo, idempotency_key, hora_corte_utc, currency_code, tarifa_minor, penalidades_minor, total_minor, method_id, referencia, desglose_json, operador) VALUES (?,'COBRO',?,?,?,?,?,?,?,?,?,?)
 `
 
 type InsertPaymentParams struct {
@@ -361,8 +354,7 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (i
 }
 
 const insertPaymentPenalty = `-- name: InsertPaymentPenalty :exec
-INSERT INTO payment_penalties (payment_id, penalty_id, nombre_snapshot, monto_minor)
-VALUES (?, ?, ?, ?)
+INSERT INTO payment_penalties (payment_id, penalty_id, nombre_snapshot, monto_minor) VALUES (?,?,?,?)
 `
 
 type InsertPaymentPenaltyParams struct {
@@ -383,10 +375,7 @@ func (q *Queries) InsertPaymentPenalty(ctx context.Context, arg InsertPaymentPen
 }
 
 const insertReversal = `-- name: InsertReversal :execlastid
-INSERT INTO payments (
-  stay_id, tipo, anula_payment_id, idempotency_key, hora_corte_utc, currency_code,
-  tarifa_minor, penalidades_minor, total_minor, desglose_json, motivo_anulacion, operador
-) VALUES (?, 'ANULACION', ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)
+INSERT INTO payments (stay_id, tipo, anula_payment_id, idempotency_key, hora_corte_utc, currency_code, tarifa_minor, penalidades_minor, total_minor, desglose_json, motivo_anulacion, operador) VALUES (?,'ANULACION',?,?,?,?,?,?,?,'{}',?,?)
 `
 
 type InsertReversalParams struct {
@@ -423,11 +412,7 @@ func (q *Queries) InsertReversal(ctx context.Context, arg InsertReversalParams) 
 
 const insertStay = `-- name: InsertStay :execlastid
 
-INSERT INTO stays (
-  ticket_code, vehicle_type_id, placa_norm, descripcion, entrada_utc,
-  tariff_version_id, cantidad_contratada, cobertura_hasta_utc, tariff_snapshot_json,
-  ocupacion, financiero, incidencia, operador
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO stays (ticket_code, vehicle_type_id, placa_norm, descripcion, entrada_utc, tariff_version_id, cantidad_contratada, cobertura_hasta_utc, tariff_snapshot_json, ocupacion, financiero, incidencia, operador) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
 `
 
 type InsertStayParams struct {
@@ -447,8 +432,8 @@ type InsertStayParams struct {
 }
 
 // Consultas de ezparking. Fuente unica para sqlc.
-// Los nombres de consulta deben ser unicos: sqlc genera un metodo Go por nombre.
-// El listado con filtros dinamicos y los UPDATE de retiro se escriben a mano en Go.
+// Regla de formato: cada SELECT en UNA sola linea. sqlc expande el asterisco
+// y, con clausulas partidas en varias lineas, puede concatenar tokens.
 func (q *Queries) InsertStay(ctx context.Context, arg InsertStayParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, insertStay,
 		arg.TicketCode,
@@ -471,9 +456,87 @@ func (q *Queries) InsertStay(ctx context.Context, arg InsertStayParams) (int64, 
 	return result.LastInsertId()
 }
 
+const insertTariffScheme = `-- name: InsertTariffScheme :execlastid
+INSERT INTO tariff_schemes (nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc) VALUES (?,?,?,?,1,?)
+`
+
+type InsertTariffSchemeParams struct {
+	NombreLibre        string        `json:"nombre_libre"`
+	VehicleTypeID      sql.NullInt64 `json:"vehicle_type_id"`
+	UnidadContratacion string        `json:"unidad_contratacion"`
+	PermiteCantidad    int64         `json:"permite_cantidad"`
+	CreadoUtc          string        `json:"creado_utc"`
+}
+
+func (q *Queries) InsertTariffScheme(ctx context.Context, arg InsertTariffSchemeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, insertTariffScheme,
+		arg.NombreLibre,
+		arg.VehicleTypeID,
+		arg.UnidadContratacion,
+		arg.PermiteCantidad,
+		arg.CreadoUtc,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.LastInsertId()
+}
+
+const insertTariffTier = `-- name: InsertTariffTier :exec
+INSERT INTO tariff_tiers (version_id, orden, kind, limite_modo, limite_minutos, limite_hora_local, forzar_dia_siguiente, repetir, unidad_minutos, precio_minor, politica_fraccion) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+`
+
+type InsertTariffTierParams struct {
+	VersionID          int64          `json:"version_id"`
+	Orden              int64          `json:"orden"`
+	Kind               string         `json:"kind"`
+	LimiteModo         sql.NullString `json:"limite_modo"`
+	LimiteMinutos      sql.NullInt64  `json:"limite_minutos"`
+	LimiteHoraLocal    sql.NullString `json:"limite_hora_local"`
+	ForzarDiaSiguiente int64          `json:"forzar_dia_siguiente"`
+	Repetir            int64          `json:"repetir"`
+	UnidadMinutos      sql.NullInt64  `json:"unidad_minutos"`
+	PrecioMinor        int64          `json:"precio_minor"`
+	PoliticaFraccion   string         `json:"politica_fraccion"`
+}
+
+func (q *Queries) InsertTariffTier(ctx context.Context, arg InsertTariffTierParams) error {
+	_, err := q.db.ExecContext(ctx, insertTariffTier,
+		arg.VersionID,
+		arg.Orden,
+		arg.Kind,
+		arg.LimiteModo,
+		arg.LimiteMinutos,
+		arg.LimiteHoraLocal,
+		arg.ForzarDiaSiguiente,
+		arg.Repetir,
+		arg.UnidadMinutos,
+		arg.PrecioMinor,
+		arg.PoliticaFraccion,
+	)
+	return err
+}
+
+const insertTariffVersion = `-- name: InsertTariffVersion :execlastid
+INSERT INTO tariff_scheme_versions (scheme_id, version, publicado_utc) VALUES (?,?,?)
+`
+
+type InsertTariffVersionParams struct {
+	SchemeID     int64  `json:"scheme_id"`
+	Version      int64  `json:"version"`
+	PublicadoUtc string `json:"publicado_utc"`
+}
+
+func (q *Queries) InsertTariffVersion(ctx context.Context, arg InsertTariffVersionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, insertTariffVersion, arg.SchemeID, arg.Version, arg.PublicadoUtc)
+	if err != nil {
+		return 0, err
+	}
+	return result.LastInsertId()
+}
+
 const insertWithdrawal = `-- name: InsertWithdrawal :execlastid
-INSERT INTO withdrawals(stay_id, motivo, descripcion, hora_utc, perdida_estimada_minor, operador)
-VALUES(?,?,?,?,?,?)
+INSERT INTO withdrawals (stay_id, motivo, descripcion, hora_utc, perdida_estimada_minor, operador) VALUES (?,?,?,?,?,?)
 `
 
 type InsertWithdrawalParams struct {
@@ -516,10 +579,43 @@ func (q *Queries) LatestTariffVersion(ctx context.Context, schemeID int64) (Tari
 	return i, err
 }
 
+const listAllTariffSchemes = `-- name: ListAllTariffSchemes :many
+SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc FROM tariff_schemes ORDER BY nombre_libre
+`
+
+func (q *Queries) ListAllTariffSchemes(ctx context.Context) ([]TariffScheme, error) {
+	rows, err := q.db.QueryContext(ctx, listAllTariffSchemes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TariffScheme
+	for rows.Next() {
+		var i TariffScheme
+		if err := rows.Scan(
+			&i.ID,
+			&i.NombreLibre,
+			&i.VehicleTypeID,
+			&i.UnidadContratacion,
+			&i.PermiteCantidad,
+			&i.Activo,
+			&i.CreadoUtc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBlacklist = `-- name: ListBlacklist :many
-SELECT id, placa_norm, motivo, creado_utc, activo FROM blacklist
-WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?)
-ORDER BY creado_utc DESC LIMIT ? OFFSET ?
+SELECT id, placa_norm, motivo, creado_utc, activo FROM blacklist WHERE activo = ? AND (placa_norm LIKE ? OR motivo LIKE ?) ORDER BY creado_utc DESC LIMIT ? OFFSET ?
 `
 
 type ListBlacklistParams struct {
@@ -812,8 +908,7 @@ func (q *Queries) MarkPaymentVoided(ctx context.Context, id int64) (int64, error
 }
 
 const markStayOut = `-- name: MarkStayOut :execrows
-UPDATE stays SET ocupacion = 'SALIDO', salida_fisica_utc = ?, salida_modo = 'MANUAL'
-WHERE id = ? AND ocupacion = 'DENTRO'
+UPDATE stays SET ocupacion = 'SALIDO', salida_fisica_utc = ?, salida_modo = 'MANUAL' WHERE id = ? AND ocupacion = 'DENTRO'
 `
 
 type MarkStayOutParams struct {
@@ -842,9 +937,7 @@ func (q *Queries) MarkStayPaid(ctx context.Context, id int64) (int64, error) {
 }
 
 const markStayPaidAndOut = `-- name: MarkStayPaidAndOut :execrows
-UPDATE stays SET financiero = 'PAGADO', ocupacion = 'SALIDO',
-  salida_fisica_utc = ?, salida_modo = 'AUTOMATICA'
-WHERE id = ? AND financiero = 'PENDIENTE'
+UPDATE stays SET financiero = 'PAGADO', ocupacion = 'SALIDO', salida_fisica_utc = ?, salida_modo = 'AUTOMATICA' WHERE id = ? AND financiero = 'PENDIENTE'
 `
 
 type MarkStayPaidAndOutParams struct {
@@ -861,9 +954,7 @@ func (q *Queries) MarkStayPaidAndOut(ctx context.Context, arg MarkStayPaidAndOut
 }
 
 const markStayReopened = `-- name: MarkStayReopened :execrows
-UPDATE stays SET financiero = 'PENDIENTE', ocupacion = 'DENTRO',
-  salida_fisica_utc = NULL, salida_modo = NULL
-WHERE id = ?
+UPDATE stays SET financiero = 'PENDIENTE', ocupacion = 'DENTRO', salida_fisica_utc = NULL, salida_modo = NULL WHERE id = ?
 `
 
 func (q *Queries) MarkStayReopened(ctx context.Context, id int64) (int64, error) {
@@ -872,6 +963,17 @@ func (q *Queries) MarkStayReopened(ctx context.Context, id int64) (int64, error)
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const nextTariffVersionNumber = `-- name: NextTariffVersionNumber :one
+SELECT CAST(COALESCE(MAX(version), 0) + 1 AS INTEGER) FROM tariff_scheme_versions WHERE scheme_id = ?
+`
+
+func (q *Queries) NextTariffVersionNumber(ctx context.Context, schemeID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, nextTariffVersionNumber, schemeID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const nextTicketNumber = `-- name: NextTicketNumber :one
@@ -886,8 +988,7 @@ func (q *Queries) NextTicketNumber(ctx context.Context) (int64, error) {
 }
 
 const reactivateBlacklist = `-- name: ReactivateBlacklist :execrows
-UPDATE blacklist SET activo = 1, motivo = ?, creado_utc = ?
-WHERE placa_norm = ? AND activo = 0
+UPDATE blacklist SET activo = 1, motivo = ?, creado_utc = ? WHERE placa_norm = ? AND activo = 0
 `
 
 type ReactivateBlacklistParams struct {
@@ -905,8 +1006,7 @@ func (q *Queries) ReactivateBlacklist(ctx context.Context, arg ReactivateBlackli
 }
 
 const revertWithdrawal = `-- name: RevertWithdrawal :execrows
-UPDATE withdrawals SET revertido = 1, motivo_reversion = ?, revertido_utc = ?
-WHERE id = ? AND revertido = 0
+UPDATE withdrawals SET revertido = 1, motivo_reversion = ?, revertido_utc = ? WHERE id = ? AND revertido = 0
 `
 
 type RevertWithdrawalParams struct {
@@ -923,10 +1023,25 @@ func (q *Queries) RevertWithdrawal(ctx context.Context, arg RevertWithdrawalPara
 	return result.RowsAffected()
 }
 
+const setTariffSchemeActive = `-- name: SetTariffSchemeActive :execrows
+UPDATE tariff_schemes SET activo = ? WHERE id = ?
+`
+
+type SetTariffSchemeActiveParams struct {
+	Activo int64 `json:"activo"`
+	ID     int64 `json:"id"`
+}
+
+func (q *Queries) SetTariffSchemeActive(ctx context.Context, arg SetTariffSchemeActiveParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setTariffSchemeActive, arg.Activo, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateStayDetails = `-- name: UpdateStayDetails :execrows
-UPDATE stays SET placa_norm = ?, descripcion = ?, vehicle_type_id = ?, tariff_version_id = ?,
-  cantidad_contratada = ?, cobertura_hasta_utc = ?, tariff_snapshot_json = ?
-WHERE id = ? AND financiero = 'PENDIENTE'
+UPDATE stays SET placa_norm = ?, descripcion = ?, vehicle_type_id = ?, tariff_version_id = ?, cantidad_contratada = ?, cobertura_hasta_utc = ?, tariff_snapshot_json = ? WHERE id = ? AND financiero = 'PENDIENTE'
 `
 
 type UpdateStayDetailsParams struct {
@@ -957,13 +1072,34 @@ func (q *Queries) UpdateStayDetails(ctx context.Context, arg UpdateStayDetailsPa
 	return result.RowsAffected()
 }
 
-const upsertBlacklist = `-- name: UpsertBlacklist :execlastid
+const updateTariffScheme = `-- name: UpdateTariffScheme :execrows
+UPDATE tariff_schemes SET nombre_libre = ?, vehicle_type_id = ?, unidad_contratacion = ?, permite_cantidad = ? WHERE id = ?
+`
 
-INSERT INTO blacklist(placa_norm, motivo, creado_utc, activo) VALUES(?,?,?,1)
-ON CONFLICT(placa_norm) DO UPDATE SET
-  motivo = excluded.motivo,
-  activo = 1,
-  creado_utc = excluded.creado_utc
+type UpdateTariffSchemeParams struct {
+	NombreLibre        string        `json:"nombre_libre"`
+	VehicleTypeID      sql.NullInt64 `json:"vehicle_type_id"`
+	UnidadContratacion string        `json:"unidad_contratacion"`
+	PermiteCantidad    int64         `json:"permite_cantidad"`
+	ID                 int64         `json:"id"`
+}
+
+func (q *Queries) UpdateTariffScheme(ctx context.Context, arg UpdateTariffSchemeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateTariffScheme,
+		arg.NombreLibre,
+		arg.VehicleTypeID,
+		arg.UnidadContratacion,
+		arg.PermiteCantidad,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const upsertBlacklist = `-- name: UpsertBlacklist :execlastid
+INSERT INTO blacklist (placa_norm, motivo, creado_utc, activo) VALUES (?,?,?,1) ON CONFLICT(placa_norm) DO UPDATE SET motivo = excluded.motivo, activo = 1, creado_utc = excluded.creado_utc
 `
 
 type UpsertBlacklistParams struct {
@@ -972,7 +1108,6 @@ type UpsertBlacklistParams struct {
 	CreadoUtc string `json:"creado_utc"`
 }
 
-// ========== Lista negra ==========
 func (q *Queries) UpsertBlacklist(ctx context.Context, arg UpsertBlacklistParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, upsertBlacklist, arg.PlacaNorm, arg.Motivo, arg.CreadoUtc)
 	if err != nil {
@@ -982,8 +1117,7 @@ func (q *Queries) UpsertBlacklist(ctx context.Context, arg UpsertBlacklistParams
 }
 
 const voidExpense = `-- name: VoidExpense :execrows
-UPDATE expenses SET anulado = 1, motivo_anulacion = ?, anulado_utc = ?
-WHERE id = ? AND anulado = 0
+UPDATE expenses SET anulado = 1, motivo_anulacion = ?, anulado_utc = ? WHERE id = ? AND anulado = 0
 `
 
 type VoidExpenseParams struct {

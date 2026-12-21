@@ -1,0 +1,171 @@
+/* ============ editor: header propio ============
+   Antes usaba .charge-head de billing.css, que este módulo no importa, y el
+   botón .input-clear (position:absolute) se anclaba al overlay y se iba a la
+   esquina de la pantalla. Header y cierre ahora son autocontenidos. */
+.tariff-dialog { width: min(880px, 100%); gap: var(--s4); }
+.tariff-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.tariff-head h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+
+.dialog-close {
+  width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text-muted);
+  font-size: 20px; line-height: 1; cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.dialog-close:hover:not(:disabled) { background: var(--incident-bg); border-color: #FCA5A5; color: #991b1b; }
+.dialog-close:disabled { opacity: .45; cursor: not-allowed; }
+
+.tariff-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
+.tariff-note { margin: 0; font-size: 12px; color: var(--text-muted); }
+
+.tariff-basics { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s4); }
+.tariff-basics .field { flex: 1 1 200px; min-width: 0; }
+.tariff-templates { display: grid; gap: var(--s2); }
+.tariff-qty { flex: 0 0 auto; }
+
+.tariff-tiers { display: grid; gap: var(--s3); }
+.tariff-tiers h3, .tariff-preview h3 {
+  margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+
+.tier-card {
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--bg); padding: var(--s3) var(--s4); display: grid; gap: var(--s3);
+}
+.tier-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.tier-index {
+  width: 24px; height: 24px; flex: none; display: grid; place-items: center;
+  border-radius: 50%; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700;
+}
+.tier-head select { width: auto; min-width: 140px; }
+.tier-order { display: flex; gap: 4px; margin-left: auto; }
+
+.tier-grid { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s4); align-items: flex-end; }
+.tier-grid .field { flex: 1 1 150px; min-width: 0; }
+.tier-grid input[type="time"], .tier-grid input[type="number"] {
+  width: 100%; min-width: 0; padding: 9px 11px; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm);
+}
+.tier-flag { flex: 0 0 auto; }
+
+.tariff-preview {
+  display: grid; gap: var(--s2); padding: var(--s4);
+  border-radius: var(--r-md); border: 1px solid #DBEAFE;
+  background: linear-gradient(165deg, #EFF6FF 0%, var(--surface) 70%);
+}
+.preview-controls { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.preview-controls .field { flex: 0 1 110px; min-width: 0; }
+.preview-total { font-size: 32px; letter-spacing: -.02em; line-height: 1.1; color: var(--brand-dark); }
+.preview-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.preview-list li { display: flex; justify-content: space-between; gap: var(--s3); font-size: 13px; color: var(--text-muted); }
+.preview-list li span:last-child { color: var(--text); font-weight: 600; }
+.preview-pending { margin: 0; font-size: 12.5px; color: #92400e; }
+
+/* ============ tabla ============ */
+.tariff-name { font-weight: 600; }
+.tier-summary { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 12.5px; color: var(--text-muted); }
+
+/* Estado y versión en una sola línea, sin apilarse. */
+.tariff-version { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.tariff-version-num {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--text-muted);
+  background: var(--neutral-bg); border: 1px solid var(--border);
+  padding: 2px 8px; border-radius: 99px;
+}
+
+/* La fila inactiva atenúa solo la información, nunca los botones:
+   el control para reactivar debe verse igual de disponible que el resto. */
+.row-inactive .tariff-name,
+.row-inactive .tariff-meta,
+.row-inactive .tier-summary { opacity: .55; }
+.row-inactive .tariff-name { text-decoration: line-through; }
+
+/* ============ botones de acción con color propio ============ */
+.btn-act {
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  padding: 6px 12px; border-radius: var(--r-sm); border: 1px solid transparent;
+  transition: background .14s ease, border-color .14s ease, color .14s ease, transform .14s ease;
+}
+.btn-act:hover:not(:disabled) { transform: translateY(-1px); }
+.btn-act:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+.btn-edit { background: #E0F2FE; border-color: #7DD3FC; color: #075982; }
+.btn-edit:hover:not(:disabled) { background: #BAE6FD; border-color: #38BDF8; }
+
+.btn-duplicate { background: #FFF7ED; border-color: #FDBA74; color: #9A3412; }
+.btn-duplicate:hover:not(:disabled) { background: #FFEDD5; border-color: #FB923C; }
+
+.btn-toggle-off { background: var(--surface); border-color: #FCA5A5; color: #991b1b; }
+.btn-toggle-off:hover:not(:disabled) { background: var(--incident-bg); border-color: var(--incident); }
+
+.btn-toggle-on { background: var(--surface); border-color: #86EFAC; color: #166534; }
+.btn-toggle-on:hover:not(:disabled) { background: var(--paid-bg); border-color: var(--paid); }
+
+.btn-danger-ghost { color: #991b1b; border-color: #FECACA; }
+.btn-danger-ghost:hover:not(:disabled) { background: var(--incident-bg); border-color: var(--incident); }
+
+.tariff-actions { gap: 6px; }
+.tariff-confirm { width: min(460px, 100%); display: grid; gap: var(--s3); }
+.tariff-confirm h2 { margin: 0; font-size: 17px; }
+.tariff-confirm p { margin: 0; font-size: 13px; }
+
+@media (max-width: 760px) {
+  .tariff-basics .field, .tier-grid .field { flex: 1 1 100%; }
+  .tier-order { margin-left: 0; }
+  .preview-total { font-size: 26px; }
+  .tariff-actions .btn-act { flex: 1 1 auto; }
+}
+
+/* ============ botón de ayuda ============ */
+.btn-help {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+  border-radius: 50%; border: 1px solid var(--brand); background: #EFF6FF;
+  color: var(--brand-dark); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+  transition: background .14s ease, transform .14s ease;
+}
+.btn-help:hover { background: #DBEAFE; transform: translateY(-1px); }
+
+/* ============ estado como casilla verde / roja ============ */
+.state-box {
+  width: 34px; height: 34px; display: inline-grid; place-items: center;
+  border-radius: var(--r-sm); border: 1px solid transparent;
+  font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, transform .14s ease;
+}
+.state-box:hover:not(:disabled) { transform: translateY(-1px); }
+.state-box:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.state-box.is-on { background: #DCFCE7; border-color: #86EFAC; color: #166534; }
+.state-box.is-on:hover:not(:disabled) { background: #BBF7D0; border-color: var(--paid); }
+.state-box.is-off { background: #FEE2E2; border-color: #FCA5A5; color: #991b1b; }
+.state-box.is-off:hover:not(:disabled) { background: #FECACA; border-color: var(--incident); }
+
+/* ============ eliminar: rojo sólido siempre ============ */
+.btn-delete { background: var(--incident); border-color: var(--incident); color: #fff; }
+.btn-delete:hover:not(:disabled) { background: #B91C1C; border-color: #B91C1C; }
+
+/* La fila retirada atenúa solo la información. Editar y duplicar se ven
+   deshabilitados por su propio estado; eliminar y el toggle nunca se atenúan. */
+.row-inactive .tariff-name,
+.row-inactive .tariff-meta,
+.row-inactive .tier-summary { opacity: .55; }
+.row-inactive .tariff-name { text-decoration: line-through; }
+
+/* ============ guía ============ */
+.guide-dialog { width: min(720px, 100%); gap: var(--s4); }
+.guide-block { display: grid; gap: var(--s2); }
+.guide-block h3 {
+  margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--brand-dark);
+}
+.guide-block p { margin: 0; font-size: 13.5px; line-height: 1.55; }
+.guide-block dl { margin: 0; display: grid; gap: var(--s2); }
+.guide-block dt { font-size: 13px; font-weight: 600; }
+.guide-block dd { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.guide-recipes { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; }
+.guide-safe {
+  padding: var(--s3) var(--s4); border-radius: var(--r-sm);
+  background: var(--paid-bg); border: 1px solid #BBF7D0;
+}
+.guide-safe h3 { color: #166534; }

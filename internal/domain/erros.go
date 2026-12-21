@@ -44,4 +44,5 @@ var (
 	ErrTariffNameRequired       = errors.New("La tarifa necesita un nombre")
 	ErrTariffInUse              = errors.New("La tarifa ya tiene vehículos registrados: no puede eliminarse")
 	ErrTariffInside             = errors.New("Hay vehículos dentro usando esta tarifa: no puede retirarse")
+	ErrTariffMustBeInactive     = errors.New("Desactiva la tarifa antes de eliminarla")
 )

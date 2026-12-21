@@ -227,15 +227,18 @@ func itoa(n int) string {
 }
 
 type DeleteInfo struct {
-	UsageCount  int  // estancias que usaron alguna versión del esquema
-	InsideCount int  // vehículos dentro usándola ahora
-	WillDelete  bool // se borrará físicamente
-	WillRetire  bool // se retirará del catálogo (desactivar)
-	Blocked     bool // hay vehículos dentro
+	Active         bool
+	UsageCount     int
+	InsideCount    int
+	MustDeactivate bool // hay que desactivar antes de eliminar
+	Blocked        bool // hay vehículos dentro
+	WillDelete     bool // borrado físico
+	WillArchive    bool // pasa a archivada
 }
 
 func (s *Service) DeleteInfo(ctx context.Context, schemeID int64) (DeleteInfo, error) {
-	if _, err := s.d.Tariffs.SchemeByID(ctx, schemeID); err != nil {
+	sc, err := s.d.Tariffs.SchemeByID(ctx, schemeID)
+	if err != nil {
 		return DeleteInfo{}, err
 	}
 	usage, err := s.d.Tariffs.CountSchemeUsage(ctx, schemeID)
@@ -246,17 +249,23 @@ func (s *Service) DeleteInfo(ctx context.Context, schemeID int64) (DeleteInfo, e
 	if err != nil {
 		return DeleteInfo{}, err
 	}
-	return DeleteInfo{
-		UsageCount: usage, InsideCount: inside,
-		WillDelete: usage == 0,
-		WillRetire: usage > 0 && inside == 0,
-		Blocked:    inside > 0,
-	}, nil
+	info := DeleteInfo{Active: sc.Active, UsageCount: usage, InsideCount: inside}
+	switch {
+	case sc.Active:
+		info.MustDeactivate = true
+	case inside > 0:
+		info.Blocked = true
+	case usage == 0:
+		info.WillDelete = true
+	default:
+		info.WillArchive = true
+	}
+	return info, nil
 }
 
-// Delete borra físicamente una tarifa que nunca se usó. Si ya tiene historial,
-// la retira del catálogo en lugar de borrarla: los reportes y la auditoría
-// siguen necesitando la versión con la que se cobró cada estancia.
+// Delete exige la tarifa inactiva. Sin historial la borra de verdad; con
+// historial la archiva: sale de la lista de gestión pero sus versiones siguen
+// disponibles para los reportes y cobros ya registrados.
 func (s *Service) Delete(ctx context.Context, schemeID int64, operator string) (DeleteInfo, error) {
 	sc, err := s.d.Tariffs.SchemeByID(ctx, schemeID)
 	if err != nil {
@@ -265,6 +274,9 @@ func (s *Service) Delete(ctx context.Context, schemeID int64, operator string) (
 	info, err := s.DeleteInfo(ctx, schemeID)
 	if err != nil {
 		return DeleteInfo{}, err
+	}
+	if info.MustDeactivate {
+		return DeleteInfo{}, domain.ErrTariffMustBeInactive
 	}
 	if info.Blocked {
 		return DeleteInfo{}, domain.ErrTariffInside
@@ -285,19 +297,40 @@ func (s *Service) Delete(ctx context.Context, schemeID int64, operator string) (
 				Description: "Tarifa eliminada " + sc.Name,
 			})
 		}
-		if err := s.d.Tariffs.SetSchemeActive(c, schemeID, false); err != nil {
+		if err := s.d.Tariffs.SetSchemeArchived(c, schemeID, true); err != nil {
 			return err
 		}
 		return s.d.Audit.Write(c, ports.AuditEntry{
-			Timestamp: now, Operator: op, Operation: "TARIFA_RETIRADA",
+			Timestamp: now, Operator: op, Operation: "TARIFA_ARCHIVADA",
 			Entity: "tariff_schemes", EntityID: schemeID,
 			BeforeJSON:  encode(map[string]any{"nombre": sc.Name, "activo": sc.Active}),
-			AfterJSON:   encode(map[string]any{"activo": false, "estancias_historicas": info.UsageCount}),
-			Description: "Tarifa retirada del catálogo " + sc.Name,
+			AfterJSON:   encode(map[string]any{"archivado": true, "estancias_historicas": info.UsageCount}),
+			Description: "Tarifa archivada " + sc.Name,
 		})
 	})
 	if err != nil {
 		return DeleteInfo{}, err
 	}
 	return info, nil
+}
+
+// Restore devuelve una tarifa archivada a la lista de gestión, inactiva.
+// El administrador decide después si la reactiva.
+func (s *Service) Restore(ctx context.Context, schemeID int64, operator string) error {
+	sc, err := s.d.Tariffs.SchemeByID(ctx, schemeID)
+	if err != nil {
+		return err
+	}
+	now := s.d.Clock.Now().UTC()
+	return s.d.Tx.Within(ctx, func(c context.Context) error {
+		if err := s.d.Tariffs.SetSchemeArchived(c, schemeID, false); err != nil {
+			return err
+		}
+		return s.d.Audit.Write(c, ports.AuditEntry{
+			Timestamp: now, Operator: strings.TrimSpace(operator), Operation: "TARIFA_RESTAURADA",
+			Entity: "tariff_schemes", EntityID: schemeID,
+			AfterJSON:   encode(map[string]any{"archivado": false, "nombre": sc.Name}),
+			Description: "Tarifa restaurada " + sc.Name,
+		})
+	})
 }

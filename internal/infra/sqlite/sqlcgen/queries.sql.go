@@ -233,7 +233,7 @@ func (q *Queries) GetStayByID(ctx context.Context, id int64) (Stay, error) {
 }
 
 const getTariffScheme = `-- name: GetTariffScheme :one
-SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc FROM tariff_schemes WHERE id = ?
+SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc, archivado FROM tariff_schemes WHERE id = ?
 `
 
 func (q *Queries) GetTariffScheme(ctx context.Context, id int64) (TariffScheme, error) {
@@ -247,6 +247,7 @@ func (q *Queries) GetTariffScheme(ctx context.Context, id int64) (TariffScheme, 
 		&i.PermiteCantidad,
 		&i.Activo,
 		&i.CreadoUtc,
+		&i.Archivado,
 	)
 	return i, err
 }
@@ -580,7 +581,7 @@ func (q *Queries) LatestTariffVersion(ctx context.Context, schemeID int64) (Tari
 }
 
 const listAllTariffSchemes = `-- name: ListAllTariffSchemes :many
-SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc FROM tariff_schemes ORDER BY nombre_libre
+SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc, archivado FROM tariff_schemes ORDER BY nombre_libre
 `
 
 func (q *Queries) ListAllTariffSchemes(ctx context.Context) ([]TariffScheme, error) {
@@ -600,6 +601,7 @@ func (q *Queries) ListAllTariffSchemes(ctx context.Context) ([]TariffScheme, err
 			&i.PermiteCantidad,
 			&i.Activo,
 			&i.CreadoUtc,
+			&i.Archivado,
 		); err != nil {
 			return nil, err
 		}
@@ -787,7 +789,7 @@ func (q *Queries) ListPenalties(ctx context.Context) ([]Penalty, error) {
 }
 
 const listTariffSchemes = `-- name: ListTariffSchemes :many
-SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc FROM tariff_schemes WHERE activo = 1 ORDER BY nombre_libre
+SELECT id, nombre_libre, vehicle_type_id, unidad_contratacion, permite_cantidad, activo, creado_utc, archivado FROM tariff_schemes WHERE activo = 1 ORDER BY nombre_libre
 `
 
 func (q *Queries) ListTariffSchemes(ctx context.Context) ([]TariffScheme, error) {
@@ -807,6 +809,7 @@ func (q *Queries) ListTariffSchemes(ctx context.Context) ([]TariffScheme, error)
 			&i.PermiteCantidad,
 			&i.Activo,
 			&i.CreadoUtc,
+			&i.Archivado,
 		); err != nil {
 			return nil, err
 		}

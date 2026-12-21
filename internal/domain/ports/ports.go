@@ -51,6 +51,7 @@ type TariffRepository interface {
 	CountSchemeUsage(ctx context.Context, schemeID int64) (int, error)
 	CountSchemeInside(ctx context.Context, schemeID int64) (int, error)
 	DeleteScheme(ctx context.Context, schemeID int64) error
+	SetSchemeArchived(ctx context.Context, id int64, archived bool) error
 }
 
 type PaymentRepository interface {

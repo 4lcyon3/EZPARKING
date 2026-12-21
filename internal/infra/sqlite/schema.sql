@@ -85,7 +85,7 @@ CREATE TABLE tariff_schemes(
   unidad_contratacion TEXT NOT NULL CHECK(unidad_contratacion IN('HORA','DIA','NOCHE','BLOQUE')),
   permite_cantidad INTEGER NOT NULL DEFAULT 0 CHECK(permite_cantidad IN(0,1)),
   activo INTEGER NOT NULL DEFAULT 1,
-  creado_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
+  creado_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), archivado INTEGER NOT NULL DEFAULT 0 CHECK(archivado IN(0,1)));
 
 CREATE TABLE tariff_tiers(
   id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL REFERENCES tariff_scheme_versions(id),

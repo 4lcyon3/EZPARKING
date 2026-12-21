@@ -15,10 +15,11 @@ const (
 type Scheme struct {
 	ID             int64
 	Name           string
-	VehicleTypeID  int64
+	VehicleTypeID  int64 // 0 = aplica a todos los tipos
 	Unit           SchemeUnit
 	AllowsQuantity bool
 	Active         bool
+	Archived       bool
 }
 
 type TierKind string

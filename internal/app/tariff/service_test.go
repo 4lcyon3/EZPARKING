@@ -202,16 +202,24 @@ func TestEliminarTarifa(t *testing.T) {
 	ctx := context.Background()
 	svc, in, repo, db := setup(t)
 
-	// Nunca usada: borrado físico real, con versiones y tramos.
+	// Tarifa nueva y ACTIVA: eliminar exige desactivar primero.
 	res, err := svc.Save(ctx, dtariff.Draft{
 		Name: "Temporal de prueba", Unit: dtariff.UnitHour, Tiers: []dtariff.Tier{hourly(60, 500)},
 	}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := svc.Delete(ctx, res.SchemeID, "admin"); !errors.Is(err, domain.ErrTariffMustBeInactive) {
+		t.Fatalf("eliminar activa: error = %v", err)
+	}
+
+	// Inactiva y sin historial: borrado físico real.
+	if err := svc.SetActive(ctx, res.SchemeID, false, "admin"); err != nil {
+		t.Fatal(err)
+	}
 	info, err := svc.Delete(ctx, res.SchemeID, "admin")
 	if err != nil {
-		t.Fatalf("eliminar sin uso: %v", err)
+		t.Fatalf("eliminar inactiva sin uso: %v", err)
 	}
 	if !info.WillDelete {
 		t.Fatalf("debía borrarse físicamente: %+v", info)
@@ -223,34 +231,47 @@ func TestEliminarTarifa(t *testing.T) {
 		t.Fatal("la versión de la tarifa eliminada sigue existiendo")
 	}
 
-	// Vehículo DENTRO con la tarifa 1: retirar está bloqueado.
+	// Vehículo DENTRO con la tarifa 1: aunque se desactive, archivar está bloqueado.
 	if _, err := in.Register(ctx, ingress.RegisterInput{
 		VehicleTypeID: 1, Plate: "TAR001", SchemeID: 1, Operator: "op1",
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.SetActive(ctx, 1, false, "admin"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.Delete(ctx, 1, "admin"); !errors.Is(err, domain.ErrTariffInside) {
-		t.Fatalf("retirar con vehículos dentro: error = %v", err)
+		t.Fatalf("archivar con vehículos dentro: error = %v", err)
 	}
 
-	// El vehículo sale: ahora se retira del catálogo, pero el historial queda.
+	// El vehículo sale: ahora se archiva, y el historial queda intacto.
 	if err := sqlite.NewStayRepo(db).MarkOut(ctx, 1, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	info, err = svc.Delete(ctx, 1, "admin")
 	if err != nil {
-		t.Fatalf("retirar sin vehículos dentro: %v", err)
+		t.Fatalf("archivar sin vehículos dentro: %v", err)
 	}
-	if !info.WillRetire || info.WillDelete {
-		t.Fatalf("debía retirarse, no borrarse: %+v", info)
+	if !info.WillArchive || info.WillDelete {
+		t.Fatalf("debía archivarse, no borrarse: %+v", info)
 	}
-	if _, err := repo.SchemeByID(ctx, 1); err != nil {
+	sc, err := repo.SchemeByID(ctx, 1)
+	if err != nil {
 		t.Fatal("la tarifa usada desapareció del historial")
 	}
-	active, _ := repo.ListSchemes(ctx)
-	for _, s := range active {
-		if s.ID == 1 {
-			t.Fatal("la tarifa retirada sigue en el catálogo operativo")
-		}
+	if !sc.Archived || sc.Active {
+		t.Fatalf("estado tras archivar: %+v", sc)
+	}
+	if _, err := repo.LatestVersion(ctx, 1); err != nil {
+		t.Fatal("la versión usada desapareció pese al archivado")
+	}
+
+	// Restaurar la devuelve a la lista, inactiva.
+	if err := svc.Restore(ctx, 1, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	sc, _ = repo.SchemeByID(ctx, 1)
+	if sc.Archived || sc.Active {
+		t.Fatalf("tras restaurar debe quedar inactiva y no archivada: %+v", sc)
 	}
 }

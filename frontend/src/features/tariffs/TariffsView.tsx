@@ -18,10 +18,13 @@ export function TariffsView() {
   const [currency, setCurrency] = useState("PEN");
   const [digits, setDigits] = useState(2);
 
+  // Solo las filas inactivas necesitan saber si la tarifa tiene historial:
+  // con historial se archiva (gris, reversible); sin uso se elimina (rojo, definitivo).
+  const [infos, setInfos] = useState<Record<number, DeleteInfo>>({});
+
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState(0);
   const [unitFilter, setUnitFilter] = useState("");
-  // Por defecto solo activas: lo retirado no se acumula a la vista.
   const [stateFilter, setStateFilter] = useState("active");
 
   const [loading, setLoading] = useState(true);
@@ -41,6 +44,18 @@ export function TariffsView() {
       setCurrency(cat.currency);
       setDigits(cat.minorDigits);
       setError("");
+
+      const pending = list.filter((s) => !s.active && !s.archived);
+      const results = await Promise.all(pending.map(async (s) => {
+        try {
+          return [s.id, await tariffApi.deleteInfo(s.id)] as [number, DeleteInfo];
+        } catch {
+          return null;
+        }
+      }));
+      const next: Record<number, DeleteInfo> = {};
+      for (const r of results) if (r) next[r[0]] = r[1];
+      setInfos(next);
     } catch (e) {
       setError(toAppError(e).message);
     } finally {
@@ -51,7 +66,7 @@ export function TariffsView() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (!notice) return;
-    const id = setTimeout(() => setNotice(""), 4000);
+    const id = setTimeout(() => setNotice(""), 4200);
     return () => clearTimeout(id);
   }, [notice]);
 
@@ -61,8 +76,9 @@ export function TariffsView() {
       if (q && !s.name.toLowerCase().includes(q)) return false;
       if (typeFilter === -1 ? s.vehicleTypeId !== 0 : typeFilter !== 0 && s.vehicleTypeId !== typeFilter) return false;
       if (unitFilter && s.unit !== unitFilter) return false;
-      if (stateFilter === "active" && !s.active) return false;
-      if (stateFilter === "inactive" && s.active) return false;
+      if (stateFilter === "active" && (!s.active || s.archived)) return false;
+      if (stateFilter === "inactive" && (s.active || s.archived)) return false;
+      if (stateFilter === "archived" && !s.archived) return false;
       return true;
     });
   }, [items, query, typeFilter, unitFilter, stateFilter]);
@@ -70,6 +86,12 @@ export function TariffsView() {
   const typeName = (id: number) => id === 0 ? "Todos los tipos" : types.find((t) => t.id === id)?.name ?? "—";
   const unitLabel = (u: string) => UNITS.find((x) => x.value === u)?.label ?? u;
   const hasFilters = query !== "" || typeFilter !== 0 || unitFilter !== "" || stateFilter !== "active";
+
+  const counts = useMemo(() => ({
+    active: items.filter((s) => s.active && !s.archived).length,
+    inactive: items.filter((s) => !s.active && !s.archived).length,
+    archived: items.filter((s) => s.archived).length,
+  }), [items]);
 
   function resetFilters() {
     setQuery(""); setTypeFilter(0); setUnitFilter(""); setStateFilter("active");
@@ -79,7 +101,20 @@ export function TariffsView() {
     setBusy(true);
     try {
       await tariffApi.setActive(s.id, !s.active, "admin");
-      setNotice(`${s.name} · ${s.active ? "retirada del ingreso" : "activada"}`);
+      setNotice(`${s.name} · ${s.active ? "desactivada" : "activada"}`);
+      load();
+    } catch (e) {
+      setError(tariffErrorText(toAppError(e)));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restore(s: SchemeView) {
+    setBusy(true);
+    try {
+      await tariffApi.restore(s.id, "admin");
+      setNotice(`${s.name} · restaurada como inactiva`);
       load();
     } catch (e) {
       setError(tariffErrorText(toAppError(e)));
@@ -89,10 +124,11 @@ export function TariffsView() {
   }
 
   async function askDelete(s: SchemeView) {
-    setDeleting({ scheme: s, info: null });
+    setDeleting({ scheme: s, info: infos[s.id] ?? null });
     try {
       const info = await tariffApi.deleteInfo(s.id);
-      setDeleting({ scheme: s, info });
+      setInfos((prev) => ({ ...prev, [s.id]: info }));
+      setDeleting((cur) => (cur && cur.scheme.id === s.id ? { scheme: s, info } : cur));
     } catch (e) {
       setError(tariffErrorText(toAppError(e)));
       setDeleting(null);
@@ -103,7 +139,7 @@ export function TariffsView() {
     setBusy(true);
     try {
       const info = await tariffApi.delete(s.id, "admin");
-      setNotice(info.willDelete ? `${s.name} · eliminada` : `${s.name} · retirada del catálogo`);
+      setNotice(info.willDelete ? `${s.name} · eliminada` : `${s.name} · archivada`);
       setDeleting(null);
       load();
     } catch (e) {
@@ -115,8 +151,17 @@ export function TariffsView() {
   }
 
   function duplicate(s: SchemeView) {
-    setEditing({ scheme: { ...s, id: 0, name: `${s.name} (copia)`, versionNum: 0, versionId: 0 } });
+    setEditing({
+      scheme: { ...s, id: 0, name: `${s.name} (copia)`, versionNum: 0, versionId: 0, archived: false },
+    });
   }
+
+  const dialogTitle = !deleting?.info
+    ? "Comprobando"
+    : deleting.info.mustDeactivate ? "Desactiva primero"
+    : deleting.info.blocked ? "No se puede archivar"
+    : deleting.info.willDelete ? "Eliminar tarifa"
+    : "Archivar tarifa";
 
   return (
     <section className="veh">
@@ -132,6 +177,21 @@ export function TariffsView() {
             <span aria-hidden className="plus">+</span> Nueva tarifa
           </button>
         </div>
+      </div>
+
+      <div className="tariff-stat-strip">
+        <button className={`stat-pill is-active ${stateFilter === "active" ? "is-on" : ""}`}
+                onClick={() => setStateFilter("active")}>
+          <span className="stat-dot" aria-hidden /> Activas <b>{counts.active}</b>
+        </button>
+        <button className={`stat-pill is-inactive ${stateFilter === "inactive" ? "is-on" : ""}`}
+                onClick={() => setStateFilter("inactive")}>
+          <span className="stat-dot" aria-hidden /> Inactivas <b>{counts.inactive}</b>
+        </button>
+        <button className={`stat-pill is-archived ${stateFilter === "archived" ? "is-on" : ""}`}
+                onClick={() => setStateFilter("archived")}>
+          <span className="stat-dot" aria-hidden /> Archivadas <b>{counts.archived}</b>
+        </button>
       </div>
 
       <div className="filters" role="search" aria-label="Filtros de tarifas">
@@ -198,46 +258,72 @@ export function TariffsView() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((s) => (
-              <tr key={s.id} className={s.active ? "" : "row-inactive"}>
-                <td>
-                  <div className="tariff-name">{s.name}</div>
-                  <div className="muted tariff-meta">
-                    {typeName(s.vehicleTypeId)} · {unitLabel(s.unit)}
-                    {s.allowsQuantity ? " · cantidad elegible" : ""}
-                  </div>
-                </td>
-                <td>
-                  {s.tiers.length === 0 ? (
-                    <span className="muted">Sin versión publicada</span>
-                  ) : (
-                    <ul className="tier-summary">
-                      {s.tiers.map((t) => <li key={t.order}>{tierSummary(t, currency, digits)}</li>)}
-                    </ul>
-                  )}
-                </td>
-                <td><span className="tariff-version-num">v{s.versionNum || "—"}</span></td>
-                <td className="cell-center">
-                  <button className={`state-box ${s.active ? "is-on" : "is-off"}`}
-                          onClick={() => toggle(s)} disabled={busy}
-                          aria-pressed={s.active}
-                          title={s.active ? "Activa · clic para retirar del ingreso" : "Retirada · clic para activar"}>
-                    <span aria-hidden>{s.active ? "✓" : "✕"}</span>
-                  </button>
-                </td>
-                <td className="cell-center">
-                  <div className="row-actions row-actions-center tariff-actions">
-                    <button className="btn-act btn-edit" onClick={() => setEditing({ scheme: s })}
-                            disabled={!s.active}
-                            title={s.active ? "Editar tramos" : "Activa la tarifa para editarla"}>Editar</button>
-                    <button className="btn-act btn-duplicate" onClick={() => duplicate(s)}
-                            disabled={!s.active}
-                            title={s.active ? "Crear una copia" : "Activa la tarifa para duplicarla"}>Duplicar</button>
-                    <button className="btn-act btn-delete" onClick={() => askDelete(s)}>Eliminar</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {visible.map((s) => {
+              const info = infos[s.id];
+              const used = (info?.usageCount ?? 0) > 0;
+              const showRemoval = !s.active && !s.archived;
+              return (
+                <tr key={s.id} className={s.active && !s.archived ? "" : "row-inactive"}>
+                  <td>
+                    <div className="tariff-name">{s.name}</div>
+                    <div className="muted tariff-meta">
+                      {typeName(s.vehicleTypeId)} · {unitLabel(s.unit)}
+                      {s.allowsQuantity ? " · cantidad elegible" : ""}
+                      {showRemoval && info ? (used ? ` · ${info.usageCount} registro(s)` : " · sin uso") : ""}
+                    </div>
+                  </td>
+                  <td>
+                    {s.tiers.length === 0 ? (
+                      <span className="muted">Sin versión publicada</span>
+                    ) : (
+                      <ul className="tier-summary">
+                        {s.tiers.map((t) => <li key={t.order}>{tierSummary(t, currency, digits)}</li>)}
+                      </ul>
+                    )}
+                  </td>
+                  <td><span className="tariff-version-num">v{s.versionNum || "—"}</span></td>
+                  <td className="cell-center">
+                    {s.archived ? (
+                      <span className="badge badge-neutral">Archivada</span>
+                    ) : (
+                      <button className={`state-box ${s.active ? "is-on" : "is-off"}`}
+                              onClick={() => toggle(s)} disabled={busy}
+                              aria-pressed={s.active}
+                              title={s.active ? "Activa · clic para desactivar" : "Inactiva · clic para activar"}>
+                        <span aria-hidden>{s.active ? "✓" : "✕"}</span>
+                      </button>
+                    )}
+                  </td>
+                  <td className="cell-center">
+                    <div className="row-actions row-actions-center tariff-actions">
+                      {s.archived ? (
+                        <button className="btn-act btn-restore" onClick={() => restore(s)} disabled={busy}>
+                          Restaurar
+                        </button>
+                      ) : (
+                        <>
+                          <button className="btn-act btn-edit" onClick={() => setEditing({ scheme: s })}
+                                  disabled={!s.active}
+                                  title={s.active ? "Editar tramos" : "Activa la tarifa para editarla"}>Editar</button>
+                          <button className="btn-act btn-duplicate" onClick={() => duplicate(s)}
+                                  disabled={!s.active}
+                                  title={s.active ? "Crear una copia" : "Activa la tarifa para duplicarla"}>Duplicar</button>
+                          {showRemoval && (
+                            <button className={`btn-act ${used ? "btn-archive" : "btn-delete"}`}
+                                    onClick={() => askDelete(s)} disabled={!info || busy}
+                                    title={used
+                                      ? "Tiene historial: se archiva y conserva para los reportes"
+                                      : "Nunca se usó: se elimina definitivamente"}>
+                              {used ? "Archivar" : "Eliminar"}
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
             {visible.length === 0 && !loading && (
               <tr>
                 <td colSpan={5}>
@@ -272,13 +358,10 @@ export function TariffsView() {
       {guide && <TariffGuide onClose={() => setGuide(false)} />}
 
       {deleting && (
-        <div className="overlay" role="dialog" aria-modal="true" aria-label="Eliminar tarifa">
+        <div className="overlay" role="dialog" aria-modal="true" aria-label="Retirar tarifa">
           <div className="dialog tariff-confirm">
             <header className="tariff-head">
-              <h2>
-                {deleting.info?.blocked ? "No se puede retirar"
-                  : deleting.info?.willDelete ? "Eliminar tarifa" : "Retirar del catálogo"}
-              </h2>
+              <h2>{dialogTitle}</h2>
               <button className="dialog-close" onClick={() => setDeleting(null)} aria-label="Cerrar">×</button>
             </header>
 
@@ -290,12 +373,22 @@ export function TariffsView() {
             </div>
 
             {!deleting.info ? (
-              <p className="muted">Comprobando si la tarifa tiene historial…</p>
+              <p className="muted">Comprobando el estado de la tarifa…</p>
+            ) : deleting.info.mustDeactivate ? (
+              <>
+                <p className="muted">
+                  La tarifa está <b>activa</b>. Desactívala primero con la casilla de Estado:
+                  así dejas de ofrecerla en el ingreso antes de retirarla.
+                </p>
+                <div className="actions">
+                  <button className="btn-primary" onClick={() => setDeleting(null)}>Entendido</button>
+                </div>
+              </>
             ) : deleting.info.blocked ? (
               <>
                 <p className="muted">
-                  Hay <b>{deleting.info.insideCount}</b> vehículo(s) dentro usando esta tarifa.
-                  Registra su salida o cobro antes de retirarla.
+                  Hay <b>{deleting.info.insideCount}</b> vehículo(s) dentro que entraron con esta
+                  tarifa. Registra su salida o cobro antes de archivarla.
                 </p>
                 <div className="actions">
                   <button className="btn-primary" onClick={() => setDeleting(null)}>Entendido</button>
@@ -304,8 +397,8 @@ export function TariffsView() {
             ) : deleting.info.willDelete ? (
               <>
                 <p className="muted">
-                  Esta tarifa nunca se usó. Se eliminarán el esquema y todas sus versiones.
-                  La acción no se puede deshacer.
+                  Esta tarifa <b>nunca se usó</b> en un vehículo. Se eliminarán el esquema y todas
+                  sus versiones. La acción no se puede deshacer.
                 </p>
                 <div className="actions">
                   <button className="btn-ghost" onClick={() => setDeleting(null)} disabled={busy}>Cancelar</button>
@@ -319,14 +412,15 @@ export function TariffsView() {
               <>
                 <p className="muted">
                   Ya se usó en <b>{deleting.info.usageCount}</b> registro(s). No se borra:
-                  se <b>retira del ingreso</b> y desaparece de esta lista. Tus reportes y cobros
-                  históricos conservan la tarifa con la que se calculó cada importe.
+                  se <b>archiva</b> y sale de esta lista. Tus reportes y cobros históricos
+                  conservan la tarifa con la que se calculó cada importe. Podrás restaurarla
+                  con el filtro «Archivadas».
                 </p>
                 <div className="actions">
                   <button className="btn-ghost" onClick={() => setDeleting(null)} disabled={busy}>Cancelar</button>
-                  <button className="btn-act btn-delete" disabled={busy}
+                  <button className="btn-act btn-archive" disabled={busy}
                           onClick={() => confirmDelete(deleting.scheme)}>
-                    {busy ? "Retirando…" : "Retirar del catálogo"}
+                    {busy ? "Archivando…" : "Archivar tarifa"}
                   </button>
                 </div>
               </>

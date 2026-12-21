@@ -56,6 +56,7 @@ var errorCodes = map[error]string{
 	pricing.ErrBadClock:                "TARIFF_CLOCK_INVALID",
 	domain.ErrTariffInUse:              "TARIFF_IN_USE",
 	domain.ErrTariffInside:             "TARIFF_INSIDE",
+	domain.ErrTariffMustBeInactive:     "TARIFF_MUST_BE_INACTIVE",
 }
 
 // MarshalError se conecta a application.Options.MarshalError: la interfaz recibe

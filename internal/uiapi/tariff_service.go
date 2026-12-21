@@ -45,6 +45,7 @@ type SchemeViewDTO struct {
 	VersionID      int64     `json:"versionId"`
 	VersionNum     int       `json:"versionNum"`
 	Tiers          []TierDTO `json:"tiers"`
+	Archived       bool      `json:"archived"`
 }
 
 type SaveResultDTO struct {
@@ -122,7 +123,8 @@ func toSchemeViewDTO(v apptariff.SchemeView) SchemeViewDTO {
 	out := SchemeViewDTO{
 		ID: v.Scheme.ID, Name: v.Scheme.Name, VehicleTypeID: v.Scheme.VehicleTypeID,
 		Unit: string(v.Scheme.Unit), AllowsQuantity: v.Scheme.AllowsQuantity, Active: v.Scheme.Active,
-		Tiers: make([]TierDTO, 0),
+		Tiers:    make([]TierDTO, 0),
+		Archived: v.Scheme.Archived,
 	}
 	if v.Version != nil {
 		out.VersionID, out.VersionNum = v.Version.ID, v.Version.Version
@@ -182,11 +184,21 @@ func (s *TariffService) Preview(r PreviewRequest) (PreviewResultDTO, error) {
 }
 
 type DeleteInfoDTO struct {
-	UsageCount  int  `json:"usageCount"`
-	InsideCount int  `json:"insideCount"`
-	WillDelete  bool `json:"willDelete"`
-	WillRetire  bool `json:"willRetire"`
-	Blocked     bool `json:"blocked"`
+	Active         bool `json:"active"`
+	UsageCount     int  `json:"usageCount"`
+	InsideCount    int  `json:"insideCount"`
+	MustDeactivate bool `json:"mustDeactivate"`
+	Blocked        bool `json:"blocked"`
+	WillDelete     bool `json:"willDelete"`
+	WillArchive    bool `json:"willArchive"`
+}
+
+func toDeleteInfoDTO(i apptariff.DeleteInfo) DeleteInfoDTO {
+	return DeleteInfoDTO{
+		Active: i.Active, UsageCount: i.UsageCount, InsideCount: i.InsideCount,
+		MustDeactivate: i.MustDeactivate, Blocked: i.Blocked,
+		WillDelete: i.WillDelete, WillArchive: i.WillArchive,
+	}
 }
 
 func (s *TariffService) DeleteInfo(schemeID int64) (DeleteInfoDTO, error) {
@@ -194,10 +206,7 @@ func (s *TariffService) DeleteInfo(schemeID int64) (DeleteInfoDTO, error) {
 	if err != nil {
 		return DeleteInfoDTO{}, err
 	}
-	return DeleteInfoDTO{
-		UsageCount: i.UsageCount, InsideCount: i.InsideCount,
-		WillDelete: i.WillDelete, WillRetire: i.WillRetire, Blocked: i.Blocked,
-	}, nil
+	return toDeleteInfoDTO(i), nil
 }
 
 func (s *TariffService) Delete(schemeID int64, operator string) (DeleteInfoDTO, error) {
@@ -205,8 +214,9 @@ func (s *TariffService) Delete(schemeID int64, operator string) (DeleteInfoDTO, 
 	if err != nil {
 		return DeleteInfoDTO{}, err
 	}
-	return DeleteInfoDTO{
-		UsageCount: i.UsageCount, InsideCount: i.InsideCount,
-		WillDelete: i.WillDelete, WillRetire: i.WillRetire, Blocked: i.Blocked,
-	}, nil
+	return toDeleteInfoDTO(i), nil
+}
+
+func (s *TariffService) Restore(schemeID int64, operator string) error {
+	return s.svc.Restore(context.Background(), schemeID, operator)
 }

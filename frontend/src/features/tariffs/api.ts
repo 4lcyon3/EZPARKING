@@ -5,6 +5,8 @@ import { formatMoney } from "../../lib/format";
 export { toAppError, type AppError };
 
 export type TierKind = "BLOQUE" | "RECURRENTE";
+export type LimitMode = "" | "MINUTOS" | "HORA_FIJA";
+export type Fraction = "INICIADA_COMPLETA" | "PROPORCIONAL";
 
 export interface Tier {
   order: number;
@@ -26,6 +28,7 @@ export interface SchemeView {
   unit: string;
   allowsQuantity: boolean;
   active: boolean;
+  archived: boolean;
   versionId: number;
   versionNum: number;
   tiers: Tier[];
@@ -41,15 +44,39 @@ export interface Draft {
   operator: string;
 }
 
-export interface SaveResult { schemeId: number; versionId: number; versionNum: number; newVersion: boolean }
-export interface PreviewSegment { order: number; note: string; units: number; amountMinor: number }
-export interface PreviewResult {
-  totalMinor: number; currency: string; digits: number;
-  segments: PreviewSegment[]; hasCover: boolean; coverUntil: string;
+export interface SaveResult {
+  schemeId: number;
+  versionId: number;
+  versionNum: number;
+  newVersion: boolean;
 }
+
+export interface PreviewSegment {
+  order: number;
+  note: string;
+  units: number;
+  amountMinor: number;
+}
+
+export interface PreviewResult {
+  totalMinor: number;
+  currency: string;
+  digits: number;
+  segments: PreviewSegment[];
+  hasCover: boolean;
+  coverUntil: string;
+}
+
+// Debe reflejar exactamente DeleteInfoDTO del backend: active, mustDeactivate
+// y willArchive sustituyen al antiguo willRetire.
 export interface DeleteInfo {
-  usageCount: number; insideCount: number;
-  willDelete: boolean; willRetire: boolean; blocked: boolean;
+  active: boolean;
+  usageCount: number;
+  insideCount: number;
+  mustDeactivate: boolean;
+  blocked: boolean;
+  willDelete: boolean;
+  willArchive: boolean;
 }
 
 export const UNITS = [
@@ -61,7 +88,8 @@ export const UNITS = [
 
 export const STATE_FILTERS = [
   { value: "active", label: "Activas" },
-  { value: "inactive", label: "Retiradas" },
+  { value: "inactive", label: "Inactivas" },
+  { value: "archived", label: "Archivadas" },
   { value: "all", label: "Todas" },
 ];
 
@@ -73,6 +101,7 @@ export const tariffApi = {
     TariffService.SetActive(id, active, operator) as Promise<void>,
   deleteInfo: (id: number) => TariffService.DeleteInfo(id) as Promise<DeleteInfo>,
   delete: (id: number, operator: string) => TariffService.Delete(id, operator) as Promise<DeleteInfo>,
+  restore: (id: number, operator: string) => TariffService.Restore(id, operator) as Promise<void>,
   preview: (tiers: Tier[], stayMinutes: number, quantity: number) =>
     TariffService.Preview({ tiers, stayMinutes, quantity }) as Promise<PreviewResult>,
 };
@@ -129,8 +158,9 @@ export function tariffErrorText(e: AppError): string {
       return "El último tramo debe cubrir todo el tiempo restante: usa un bloque con «repetir» o un tramo recurrente.";
     case "TARIFF_CLOCK_INVALID": return "La hora debe tener formato HH:MM (por ejemplo 08:00).";
     case "TARIFF_TIER_INVALID": return "Revisa el tramo: los minutos y el importe deben ser mayores que cero.";
-    case "TARIFF_INSIDE": return "Hay vehículos dentro usando esta tarifa. Registra su salida antes de retirarla.";
-    case "TARIFF_IN_USE": return "Esta tarifa ya tiene historial: se retira del catálogo en lugar de borrarse.";
+    case "TARIFF_MUST_BE_INACTIVE": return "Desactiva la tarifa antes de eliminarla.";
+    case "TARIFF_INSIDE": return "Hay vehículos dentro usando esta tarifa. Registra su salida antes de archivarla.";
+    case "TARIFF_IN_USE": return "Esta tarifa ya tiene historial: se archiva en lugar de borrarse.";
     case "TYPE_NOT_FOUND": return "El tipo de vehículo seleccionado ya no existe.";
     case "TARIFF_NOT_FOUND": return "La tarifa ya no existe.";
     default: return e.message;

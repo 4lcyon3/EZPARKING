@@ -65,14 +65,15 @@ func (r *TariffRepo) SchemeByID(ctx context.Context, id int64) (*tariff.Scheme, 
 	return &s, nil
 }
 
-func toScheme(row sqlcgen.TariffScheme) tariff.Scheme {
+func toScheme(s sqlcgen.TariffScheme) tariff.Scheme {
 	return tariff.Scheme{
-		ID:             row.ID,
-		Name:           row.NombreLibre,
-		VehicleTypeID:  row.VehicleTypeID.Int64,
-		Unit:           tariff.SchemeUnit(row.UnidadContratacion),
-		AllowsQuantity: row.PermiteCantidad != 0,
-		Active:         row.Activo != 0,
+		ID:             s.ID,
+		Name:           s.NombreLibre,
+		VehicleTypeID:  s.VehicleTypeID.Int64,
+		Unit:           tariff.SchemeUnit(s.UnidadContratacion),
+		AllowsQuantity: s.PermiteCantidad != 0,
+		Active:         s.Activo != 0,
+		Archived:       s.Archivado != 0,
 	}
 }
 

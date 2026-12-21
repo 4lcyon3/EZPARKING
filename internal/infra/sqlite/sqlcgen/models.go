@@ -144,6 +144,7 @@ type TariffScheme struct {
 	PermiteCantidad    int64         `json:"permite_cantidad"`
 	Activo             int64         `json:"activo"`
 	CreadoUtc          string        `json:"creado_utc"`
+	Archivado          int64         `json:"archivado"`
 }
 
 type TariffSchemeVersion struct {

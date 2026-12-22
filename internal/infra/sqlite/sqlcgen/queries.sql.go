@@ -157,7 +157,7 @@ func (q *Queries) GetBlacklistByPlate(ctx context.Context, placaNorm string) (Bl
 }
 
 const getInstallationProfile = `-- name: GetInstallationProfile :one
-SELECT id, currency_code, minor_digits, pais, timezone, idioma, onboarding_completado, creado_utc FROM installation_profile WHERE id = 1
+SELECT id, currency_code, minor_digits, pais, timezone, idioma, onboarding_completado, creado_utc, nombre_negocio, documento, direccion, telefono, actualizado_utc FROM installation_profile WHERE id = 1
 `
 
 func (q *Queries) GetInstallationProfile(ctx context.Context) (InstallationProfile, error) {
@@ -172,6 +172,11 @@ func (q *Queries) GetInstallationProfile(ctx context.Context) (InstallationProfi
 		&i.Idioma,
 		&i.OnboardingCompletado,
 		&i.CreadoUtc,
+		&i.NombreNegocio,
+		&i.Documento,
+		&i.Direccion,
+		&i.Telefono,
+		&i.ActualizadoUtc,
 	)
 	return i, err
 }
@@ -269,7 +274,7 @@ func (q *Queries) GetTariffVersion(ctx context.Context, id int64) (TariffSchemeV
 }
 
 const getVehicleType = `-- name: GetVehicleType :one
-SELECT id, nombre, icono_key, requiere_placa, activo, creado_utc FROM vehicle_types WHERE id = ?
+SELECT id, nombre, icono_key, requiere_placa, activo, creado_utc, archivado FROM vehicle_types WHERE id = ?
 `
 
 func (q *Queries) GetVehicleType(ctx context.Context, id int64) (VehicleType, error) {
@@ -282,6 +287,7 @@ func (q *Queries) GetVehicleType(ctx context.Context, id int64) (VehicleType, er
 		&i.RequierePlaca,
 		&i.Activo,
 		&i.CreadoUtc,
+		&i.Archivado,
 	)
 	return i, err
 }
@@ -664,7 +670,7 @@ func (q *Queries) ListBlacklist(ctx context.Context, arg ListBlacklistParams) ([
 }
 
 const listExpenseCategories = `-- name: ListExpenseCategories :many
-SELECT id, nombre, activo FROM expense_categories WHERE activo = 1 ORDER BY nombre
+SELECT id, nombre, activo, archivado FROM expense_categories WHERE activo = 1 ORDER BY nombre
 `
 
 func (q *Queries) ListExpenseCategories(ctx context.Context) ([]ExpenseCategory, error) {
@@ -676,7 +682,12 @@ func (q *Queries) ListExpenseCategories(ctx context.Context) ([]ExpenseCategory,
 	var items []ExpenseCategory
 	for rows.Next() {
 		var i ExpenseCategory
-		if err := rows.Scan(&i.ID, &i.Nombre, &i.Activo); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nombre,
+			&i.Activo,
+			&i.Archivado,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -691,7 +702,7 @@ func (q *Queries) ListExpenseCategories(ctx context.Context) ([]ExpenseCategory,
 }
 
 const listPaymentMethods = `-- name: ListPaymentMethods :many
-SELECT id, nombre, icono_key, activo FROM payment_methods WHERE activo = 1 ORDER BY id
+SELECT id, nombre, icono_key, activo, archivado FROM payment_methods WHERE activo = 1 ORDER BY id
 `
 
 func (q *Queries) ListPaymentMethods(ctx context.Context) ([]PaymentMethod, error) {
@@ -708,6 +719,7 @@ func (q *Queries) ListPaymentMethods(ctx context.Context) ([]PaymentMethod, erro
 			&i.Nombre,
 			&i.IconoKey,
 			&i.Activo,
+			&i.Archivado,
 		); err != nil {
 			return nil, err
 		}
@@ -756,7 +768,7 @@ func (q *Queries) ListPaymentPenalties(ctx context.Context, paymentID int64) ([]
 }
 
 const listPenalties = `-- name: ListPenalties :many
-SELECT id, nombre, descripcion, monto_minor, activo FROM penalties WHERE activo = 1 ORDER BY nombre
+SELECT id, nombre, descripcion, monto_minor, activo, archivado FROM penalties WHERE activo = 1 ORDER BY nombre
 `
 
 func (q *Queries) ListPenalties(ctx context.Context) ([]Penalty, error) {
@@ -774,6 +786,7 @@ func (q *Queries) ListPenalties(ctx context.Context) ([]Penalty, error) {
 			&i.Descripcion,
 			&i.MontoMinor,
 			&i.Activo,
+			&i.Archivado,
 		); err != nil {
 			return nil, err
 		}
@@ -865,7 +878,7 @@ func (q *Queries) ListTariffTiersByVersion(ctx context.Context, versionID int64)
 }
 
 const listVehicleTypes = `-- name: ListVehicleTypes :many
-SELECT id, nombre, icono_key, requiere_placa, activo, creado_utc FROM vehicle_types ORDER BY nombre
+SELECT id, nombre, icono_key, requiere_placa, activo, creado_utc, archivado FROM vehicle_types ORDER BY nombre
 `
 
 func (q *Queries) ListVehicleTypes(ctx context.Context) ([]VehicleType, error) {
@@ -884,6 +897,7 @@ func (q *Queries) ListVehicleTypes(ctx context.Context) ([]VehicleType, error) {
 			&i.RequierePlaca,
 			&i.Activo,
 			&i.CreadoUtc,
+			&i.Archivado,
 		); err != nil {
 			return nil, err
 		}

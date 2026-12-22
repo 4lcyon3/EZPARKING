@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Icon } from "@/components/Icon";
 import { api, toAppError, type Catalog, type Stay } from "./api";
 import { EntryDialog } from "./EntryDialog";
 import { ChargeDialog } from "../billing/ChargeDialog";
@@ -10,7 +11,6 @@ import "./vehicles.css";
 import "../billing/billing.css";
 import "../billing/void.css";
 
-const ICONS: Record<string, string> = { car: "🚗", suv: "🚙", motorcycle: "🏍️", bike: "🚲", truck: "🚚" };
 const PAGE = 25;
 const COLUMNS: Array<{ key: string; label: string }> = [
   { key: "tipo", label: "Vehículo" },
@@ -254,7 +254,7 @@ export function VehiclesView() {
                 <tr key={s.id}>
                   <td>
                     <div className="cell-vehicle">
-                      <span className="veh-icon" aria-hidden>{ICONS[s.iconKey] ?? "🚘"}</span>
+                      <span className="veh-icon" aria-hidden><Icon name={s.iconKey} size={21} /></span>
                       <span className="veh-name">{s.vehicleTypeName || "Vehículo"}</span>
                     </div>
                   </td>

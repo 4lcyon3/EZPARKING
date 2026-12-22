@@ -16,13 +16,6 @@ type VehicleService struct{ svc *ingress.Service }
 
 func NewVehicleService(s *ingress.Service) *VehicleService { return &VehicleService{svc: s} }
 
-type VehicleTypeDTO struct {
-	ID            int64  `json:"id"`
-	Name          string `json:"name"`
-	IconKey       string `json:"iconKey"`
-	RequiresPlate bool   `json:"requiresPlate"`
-}
-
 type SchemeDTO struct {
 	ID             int64  `json:"id"`
 	Name           string `json:"name"`

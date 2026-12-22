@@ -9,8 +9,15 @@ CREATE TABLE blacklist(
   id INTEGER PRIMARY KEY, placa_norm TEXT NOT NULL UNIQUE, motivo TEXT NOT NULL,
   creado_utc TEXT NOT NULL, activo INTEGER NOT NULL DEFAULT 1);
 
+CREATE TABLE business_hours(
+  dia_semana INTEGER PRIMARY KEY CHECK(dia_semana BETWEEN 0 AND 6),
+  apertura_local TEXT NOT NULL,
+  cierre_local TEXT NOT NULL,
+  cerrado INTEGER NOT NULL DEFAULT 0 CHECK(cerrado IN(0,1)),
+  abierto_24h INTEGER NOT NULL DEFAULT 0 CHECK(abierto_24h IN(0,1)));
+
 CREATE TABLE expense_categories(
-  id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE, activo INTEGER NOT NULL DEFAULT 1);
+  id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE, activo INTEGER NOT NULL DEFAULT 1, archivado INTEGER NOT NULL DEFAULT 0 CHECK(archivado IN(0,1)));
 
 CREATE TABLE expenses(
   id INTEGER PRIMARY KEY, concepto TEXT NOT NULL,
@@ -28,11 +35,17 @@ CREATE TABLE installation_profile(
   currency_code TEXT NOT NULL CHECK(length(currency_code)=3),
   minor_digits INTEGER NOT NULL CHECK(minor_digits IN(0,2,3)),
   pais TEXT, timezone TEXT NOT NULL, idioma TEXT NOT NULL,
-  onboarding_completado INTEGER NOT NULL DEFAULT 0, creado_utc TEXT NOT NULL);
+  onboarding_completado INTEGER NOT NULL DEFAULT 0, creado_utc TEXT NOT NULL, nombre_negocio TEXT NOT NULL DEFAULT '', documento TEXT, direccion TEXT, telefono TEXT, actualizado_utc TEXT);
+
+CREATE TABLE notification_rules(
+  evento TEXT PRIMARY KEY,
+  activo INTEGER NOT NULL DEFAULT 1 CHECK(activo IN(0,1)),
+  umbral_minutos INTEGER CHECK(umbral_minutos IS NULL OR umbral_minutos >= 0),
+  actualizado_utc TEXT NOT NULL);
 
 CREATE TABLE payment_methods(
   id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE,
-  icono_key TEXT NOT NULL DEFAULT 'cash', activo INTEGER NOT NULL DEFAULT 1);
+  icono_key TEXT NOT NULL DEFAULT 'cash', activo INTEGER NOT NULL DEFAULT 1, archivado INTEGER NOT NULL DEFAULT 0 CHECK(archivado IN(0,1)));
 
 CREATE TABLE payment_penalties(
   id INTEGER PRIMARY KEY, payment_id INTEGER NOT NULL REFERENCES payments(id),
@@ -55,7 +68,7 @@ CREATE TABLE payments(
 
 CREATE TABLE penalties(
   id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE, descripcion TEXT,
-  monto_minor INTEGER NOT NULL CHECK(monto_minor>=0), activo INTEGER NOT NULL DEFAULT 1);
+  monto_minor INTEGER NOT NULL CHECK(monto_minor>=0), activo INTEGER NOT NULL DEFAULT 1, archivado INTEGER NOT NULL DEFAULT 0 CHECK(archivado IN(0,1)));
 
 CREATE TABLE settings(
   clave TEXT PRIMARY KEY, valor_json TEXT NOT NULL,
@@ -104,7 +117,7 @@ CREATE TABLE vehicle_types(
   id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE, icono_key TEXT NOT NULL,
   requiere_placa INTEGER NOT NULL DEFAULT 1 CHECK(requiere_placa IN(0,1)),
   activo INTEGER NOT NULL DEFAULT 1 CHECK(activo IN(0,1)),
-  creado_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
+  creado_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), archivado INTEGER NOT NULL DEFAULT 0 CHECK(archivado IN(0,1)));
 
 CREATE TABLE "withdrawals"(
   id INTEGER PRIMARY KEY,

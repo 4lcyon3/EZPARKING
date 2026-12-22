@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"github.com/4lcyon3/ezparking/internal/app/billing"
 	appblacklist "github.com/4lcyon3/ezparking/internal/app/blacklist"
+	appconfig "github.com/4lcyon3/ezparking/internal/app/config"
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
@@ -100,5 +101,24 @@ func (r *Runtime) TariffDeps() apptariff.Deps {
 		Audit:        sqlite.NewAuditWriter(r.DB),
 		Tx:           sqlite.NewTxManager(r.DB),
 		Clock:        platform.SystemClock{},
+	}
+}
+
+func (r *Runtime) ConfigDeps() appconfig.Deps {
+	return appconfig.Deps{
+		Profile:      sqlite.NewProfileRepo(r.DB),
+		Types:        sqlite.NewVehicleTypeAdminRepo(r.DB),
+		Methods:      sqlite.NewPaymentMethodAdminRepo(r.DB),
+		Penalties:    sqlite.NewPenaltyAdminRepo(r.DB),
+		Categories:   sqlite.NewExpenseCategoryAdminRepo(r.DB),
+		Hours:        sqlite.NewHoursRepo(r.DB),
+		Notify:       sqlite.NewNotificationRepo(r.DB),
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Settings:     sqlite.NewSettingsRepo(r.DB),
+		Hasher:       security.PINHasher{},
+		Audit:        sqlite.NewAuditWriter(r.DB),
+		Tx:           sqlite.NewTxManager(r.DB),
+		Clock:        platform.SystemClock{},
+		Lifecycle:    sqlite.NewCatalogLifecycleRepo(r.DB),
 	}
 }

@@ -57,6 +57,17 @@ var errorCodes = map[error]string{
 	domain.ErrTariffInUse:              "TARIFF_IN_USE",
 	domain.ErrTariffInside:             "TARIFF_INSIDE",
 	domain.ErrTariffMustBeInactive:     "TARIFF_MUST_BE_INACTIVE",
+	domain.ErrCatalogNameRequired:      "CATALOG_NAME_REQUIRED",
+	domain.ErrCatalogAmountInvalid:     "CATALOG_AMOUNT_INVALID",
+	domain.ErrCatalogDuplicate:         "CATALOG_DUPLICATE",
+	domain.ErrCatalogIconInvalid:       "CATALOG_ICON_INVALID",
+	domain.ErrCatalogInUse:             "CATALOG_IN_USE",
+	domain.ErrCatalogNotFound:          "CATALOG_NOT_FOUND",
+	domain.ErrTimezoneInvalid:          "TIMEZONE_INVALID",
+	domain.ErrHoursInvalid:             "HOURS_INVALID",
+	domain.ErrNotificationUnknown:      "NOTIFICATION_UNKNOWN",
+	domain.ErrCatalogMustBeInactive:    "CATALOG_MUST_BE_INACTIVE",
+	domain.ErrCatalogInside:            "CATALOG_INSIDE",
 }
 
 // MarshalError se conecta a application.Options.MarshalError: la interfaz recibe

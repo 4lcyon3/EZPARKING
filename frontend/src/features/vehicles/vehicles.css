@@ -152,12 +152,8 @@
 .grid tbody tr:hover { background: #F8FAFF; }
 
 .cell-vehicle { display: flex; align-items: center; gap: var(--s3); }
-.veh-icon {
-  width: 34px; height: 34px; flex: none; display: grid; place-items: center; font-size: 19px;
-  border-radius: var(--r-sm); border: 1px solid var(--border);
-  background: linear-gradient(160deg, #FFFFFF 0%, var(--neutral-bg) 100%);
-}
-.veh-icon.lg { width: 46px; height: 46px; font-size: 25px; }
+.veh-icon { color: var(--brand-dark); }
+.veh-icon.lg { color: var(--brand-dark); }
 .veh-name { font-weight: 600; }
 .cell-plate { font-size: 15px; }
 .mono { font-family: var(--font-mono); font-weight: 600; letter-spacing: .03em; }

@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/4lcyon3/ezparking/internal/domain"
@@ -28,4 +29,12 @@ func mapConstraintError(err error) error {
 	default:
 		return err
 	}
+}
+
+func isUniqueViolation(err error) bool {
+	var se interface{ Error() string }
+	if errors.As(err, &se) {
+		return strings.Contains(se.Error(), "UNIQUE constraint failed")
+	}
+	return false
 }

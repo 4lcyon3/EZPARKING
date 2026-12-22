@@ -2,10 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, toAppError, type AppError, type Catalog, type Preview, type Stay } from "./api";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import "./vehicles.css";
-
-const ICONS: Record<string, string> = {
-  car: "🚗", suv: "🚙", motorcycle: "🏍️", bike: "🚲", truck: "🚚",
-};
+import { Icon } from "@/components/Icon";
 
 type Props = { catalog: Catalog; editing?: Stay; onClose: () => void; onSaved: () => void };
 
@@ -67,7 +64,8 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
         <div className="chips">
           {catalog.types.map((t) => (
             <button key={t.id} className={`chip ${t.id === typeId ? "chip-on" : ""}`} onClick={() => setTypeId(t.id)}>
-              <span aria-hidden>{ICONS[t.iconKey] ?? "🚘"}</span> {t.name}
+              <Icon name={t.iconKey} size={22} />
+              <span>{t.name}</span>
             </button>
           ))}
         </div>

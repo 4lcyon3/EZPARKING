@@ -3,11 +3,7 @@ import { billingApi, newIdempotencyKey, type BillingCatalog, type Quote, type Re
 import { toAppError, type AppError, type Stay } from "../vehicles/api";
 import { formatDateTime, formatDuration, formatMoney } from "../../lib/format";
 import "./billing.css";
-
-const VEHICLE_ICONS: Record<string, string> = {
-  car: "🚗", suv: "🚙", motorcycle: "🏍️", bike: "🚲", truck: "🚚",
-};
-const PAY_ICONS: Record<string, string> = { cash: "💵", bank: "🏦", wallet: "📱" };
+import { Icon } from "@/components/Icon";
 
 type Props = {
   stay: Stay;
@@ -184,7 +180,7 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
                 </div>
 
                 <div className="charge-vehicle">
-                  <span className="veh-icon lg" aria-hidden>{VEHICLE_ICONS[stay.iconKey] ?? "🚘"}</span>
+                  <span className="veh-icon lg" aria-hidden><Icon name={stay.iconKey} size={21} /></span>
                   <div className="charge-vehicle-id">
                     <div className="charge-plate mono">{quote.plate || "—"}</div>
                     <div className="muted">{stay.vehicleTypeName} · {quote.ticket}</div>
@@ -269,7 +265,7 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
                     {catalog.methods.map((m) => (
                       <button key={m.id} className={`pay-card ${methodId === m.id ? "is-on" : ""}`}
                               onClick={() => setMethodId(m.id)} aria-pressed={methodId === m.id}>
-                        <span className="pay-icon" aria-hidden>{PAY_ICONS[m.iconKey] ?? "💳"}</span>
+                        <span className="pay-icon" aria-hidden><Icon name={m.iconKey} size={21} /></span>
                         <span className="pay-name">{m.name}</span>
                       </button>
                     ))}

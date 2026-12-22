@@ -12,19 +12,6 @@ type BillingService struct{ svc *billing.Service }
 
 func NewBillingService(s *billing.Service) *BillingService { return &BillingService{svc: s} }
 
-type PenaltyDTO struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	AmountMinor int64  `json:"amountMinor"`
-}
-
-type MethodDTO struct {
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	IconKey string `json:"iconKey"`
-}
-
 type BillingCatalogDTO struct {
 	Penalties   []PenaltyDTO `json:"penalties"`
 	Methods     []MethodDTO  `json:"methods"`

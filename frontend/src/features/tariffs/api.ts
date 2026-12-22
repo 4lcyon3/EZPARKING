@@ -83,7 +83,7 @@ export const UNITS = [
   { value: "HORA", label: "Por hora" },
   { value: "DIA", label: "Por día" },
   { value: "NOCHE", label: "Por noche" },
-  { value: "MINUTO", label: "Por minuto" },
+  { value: "BLOQUE", label: "Por bloque" },
 ];
 
 export const STATE_FILTERS = [

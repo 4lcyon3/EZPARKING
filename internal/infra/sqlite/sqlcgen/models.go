@@ -28,6 +28,14 @@ type Blacklist struct {
 	Activo    int64  `json:"activo"`
 }
 
+type BusinessHour struct {
+	DiaSemana     int64  `json:"dia_semana"`
+	AperturaLocal string `json:"apertura_local"`
+	CierreLocal   string `json:"cierre_local"`
+	Cerrado       int64  `json:"cerrado"`
+	Abierto24h    int64  `json:"abierto_24h"`
+}
+
 type Expense struct {
 	ID              int64          `json:"id"`
 	Concepto        string         `json:"concepto"`
@@ -43,9 +51,10 @@ type Expense struct {
 }
 
 type ExpenseCategory struct {
-	ID     int64  `json:"id"`
-	Nombre string `json:"nombre"`
-	Activo int64  `json:"activo"`
+	ID        int64  `json:"id"`
+	Nombre    string `json:"nombre"`
+	Activo    int64  `json:"activo"`
+	Archivado int64  `json:"archivado"`
 }
 
 type Incident struct {
@@ -66,6 +75,18 @@ type InstallationProfile struct {
 	Idioma               string         `json:"idioma"`
 	OnboardingCompletado int64          `json:"onboarding_completado"`
 	CreadoUtc            string         `json:"creado_utc"`
+	NombreNegocio        string         `json:"nombre_negocio"`
+	Documento            sql.NullString `json:"documento"`
+	Direccion            sql.NullString `json:"direccion"`
+	Telefono             sql.NullString `json:"telefono"`
+	ActualizadoUtc       sql.NullString `json:"actualizado_utc"`
+}
+
+type NotificationRule struct {
+	Evento         string        `json:"evento"`
+	Activo         int64         `json:"activo"`
+	UmbralMinutos  sql.NullInt64 `json:"umbral_minutos"`
+	ActualizadoUtc string        `json:"actualizado_utc"`
 }
 
 type Payment struct {
@@ -88,10 +109,11 @@ type Payment struct {
 }
 
 type PaymentMethod struct {
-	ID       int64  `json:"id"`
-	Nombre   string `json:"nombre"`
-	IconoKey string `json:"icono_key"`
-	Activo   int64  `json:"activo"`
+	ID        int64  `json:"id"`
+	Nombre    string `json:"nombre"`
+	IconoKey  string `json:"icono_key"`
+	Activo    int64  `json:"activo"`
+	Archivado int64  `json:"archivado"`
 }
 
 type PaymentPenalty struct {
@@ -108,6 +130,7 @@ type Penalty struct {
 	Descripcion sql.NullString `json:"descripcion"`
 	MontoMinor  int64          `json:"monto_minor"`
 	Activo      int64          `json:"activo"`
+	Archivado   int64          `json:"archivado"`
 }
 
 type Setting struct {
@@ -183,6 +206,7 @@ type VehicleType struct {
 	RequierePlaca int64  `json:"requiere_placa"`
 	Activo        int64  `json:"activo"`
 	CreadoUtc     string `json:"creado_utc"`
+	Archivado     int64  `json:"archivado"`
 }
 
 type Withdrawal struct {

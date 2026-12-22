@@ -5,6 +5,8 @@ import { DashboardView } from "../features/dashboard/DashboardView";
 import { ExpensesView } from "../features/expenses/ExpensesView";
 import { ReportsView } from "../features/reports/ReportsView";
 import { TariffsView } from "../features/tariffs/TariffsView";
+import { SettingsView } from "../features/settings/SettingsView";
+
 import "./app-shell.css";
 
 const NAV = [
@@ -14,7 +16,7 @@ const NAV = [
   { id: "tarifas", label: "Tarifas", icon: "💲", note: "" },
   { id: "listanegra", label: "Lista negra", icon: "⛔", note: "" },
   { id: "reportes", label: "Reportes", icon: "📈", note: "" },
-  { id: "config", label: "Configuración", icon: "⚙️", note: "La configuración general llega en la Fase 7." },
+    { id: "config", label: "Configuración", icon: "⚙️", note: "" },
 ] as const;
 
 type ViewId = (typeof NAV)[number]["id"];
@@ -84,6 +86,8 @@ export function AppShell({ version, vendor }: Props) {
           <BlacklistView />
         ) : view === "reportes" ? (
           <ReportsView />
+        ) : view === "config" ? (
+          <SettingsView />
         ) : (
           <>
             <h1 style={{ margin: "0 0 var(--s4)", fontSize: 20 }}>{current.label}</h1>

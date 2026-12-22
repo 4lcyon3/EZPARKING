@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/4lcyon3/ezparking/internal/domain"
+	"github.com/4lcyon3/ezparking/internal/domain/hours"
 	"github.com/4lcyon3/ezparking/internal/domain/ports"
 	"github.com/4lcyon3/ezparking/internal/domain/pricing"
 	"github.com/4lcyon3/ezparking/internal/domain/stay"
@@ -25,6 +26,7 @@ type Deps struct {
 	Audit        ports.AuditWriter
 	Tx           ports.Tx
 	Clock        ports.Clock
+	Hours        ports.HoursRepository
 }
 
 type Service struct{ d Deps }
@@ -81,6 +83,25 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*stay.Stay, e
 	if err != nil {
 		return nil, err
 	}
+	// Fuera de horario es un hecho del momento del ingreso: se persiste, no se
+	// deriva. No bloquea el registro: el negocio puede aceptar el vehículo y
+	// queda marcado en rojo para su revisión.
+	incident := stay.IncidentNone
+	if s.d.Hours != nil {
+		days, err := s.d.Hours.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var sched hours.Schedule
+		for _, d := range days {
+			if d.Weekday >= 0 && d.Weekday <= 6 {
+				sched[d.Weekday] = d
+			}
+		}
+		if !sched.IsOpenAt(now.In(prof.Location())) {
+			incident = stay.Incident("FUERA_HORARIO")
+		}
+	}
 	vt, plate, err := s.checkVehicle(ctx, in.VehicleTypeID, in.Plate, 0)
 	if err != nil {
 		return nil, err
@@ -111,7 +132,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*stay.Stay, e
 			TariffSnapshotJSON: p.snapshot,
 			Occupancy:          stay.OccupancyInside,
 			Financial:          stay.FinancialPending,
-			Incident:           stay.IncidentNone,
+			Incident:           incident,
 			Operator:           strings.TrimSpace(in.Operator),
 		}
 		if err := s.d.Stays.Insert(c, st); err != nil {

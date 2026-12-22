@@ -197,12 +197,12 @@ func (s *VehicleService) one(ctx context.Context, st *stay.Stay) (StayDTO, error
 }
 
 func (s *VehicleService) typeMap(ctx context.Context) (map[int64]vehicle.Type, error) {
-	c, err := s.svc.Catalog(ctx)
+	types, err := s.svc.AllTypes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	m := make(map[int64]vehicle.Type, len(c.Types))
-	for _, t := range c.Types {
+	m := make(map[int64]vehicle.Type, len(types))
+	for _, t := range types {
 		m[t.ID] = t
 	}
 	return m, nil

@@ -27,6 +27,7 @@ func (r *Runtime) IngressDeps() ingress.Deps {
 		Tx:           sqlite.NewTxManager(r.DB),
 		Clock:        platform.SystemClock{},
 		Blacklist:    sqlite.NewBlacklistRepo(r.DB),
+		Hours:        sqlite.NewHoursRepo(r.DB),
 	}
 }
 

@@ -41,3 +41,7 @@ func (s *Service) Catalog(ctx context.Context) (Catalog, error) {
 		Currency: prof.Currency, MinorDigits: prof.MinorDigits, Timezone: prof.Timezone,
 	}, nil
 }
+
+func (s *Service) AllTypes(ctx context.Context) ([]vehicle.Type, error) {
+	return s.d.Types.List(ctx)
+}

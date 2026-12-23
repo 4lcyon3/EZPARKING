@@ -2,11 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { api, toAppError, type AppError, type Catalog, type Preview, type Stay } from "./api";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import "./vehicles.css";
+import "./out-of-hours.css";
 import { Icon } from "@/components/Icon";
 
 type Props = { catalog: Catalog; editing?: Stay; onClose: () => void; onSaved: () => void };
 
-type ConfirmFlags = { allowBlacklisted?: boolean; allowOutOfHours?: boolean };
+const OOH_MESSAGE =
+  "Se está registrando un vehículo fuera del horario laboral de la empresa. Se guardará como fuera del horario laboral.";
+const SKIP_KEY = "ezparking.ooh.skipConfirm";
+
+function readSkip(): boolean {
+  try { return localStorage.getItem(SKIP_KEY) === "1"; } catch { return false; }
+}
 
 export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
   const [typeId, setTypeId] = useState(editing?.vehicleTypeId ?? catalog.types[0]?.id ?? 0);
@@ -18,12 +25,11 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
   const [error, setError] = useState<AppError | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Confirmaciones acumulativas (lista negra + horario).
-  const [okBlacklist, setOkBlacklist] = useState(false);
-  const [okOutOfHours, setOkOutOfHours] = useState(false);
-
-  // Paso de confirmación de horario: overlay con Cancelar / Confirmar.
-  const [outPrompt, setOutPrompt] = useState<AppError | null>(null);
+  // Confirmación de horario: por diálogo y persistente ("no volver a mostrar").
+  const [ack, setAck] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [dontShow, setDontShow] = useState(false);
+  const [skipConfirm, setSkipConfirm] = useState(readSkip);
 
   const type = catalog.types.find((t) => t.id === typeId);
   const schemes = useMemo(
@@ -37,9 +43,10 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
 
   const request = {
     vehicleTypeId: typeId, plate, description, schemeId, quantity,
-    operator: "operador1",
+    operator: "operador1", allowBlacklisted: false,
   };
 
+  // Vista previa con rebote: evita una llamada por cada tecla.
   useEffect(() => {
     if (!schemeId) return;
     const id = setTimeout(() => {
@@ -48,39 +55,42 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
     return () => clearTimeout(id);
   }, [typeId, schemeId, quantity, plate]);
 
-  async function submit(flags: ConfirmFlags = {}) {
-    const allowBlacklisted = flags.allowBlacklisted ?? okBlacklist;
-    const allowOutOfHours = flags.allowOutOfHours ?? okOutOfHours;
+  const outOfHours = !editing && !!preview?.outOfHours;
+
+  async function doRegister() {
     setBusy(true);
     setError(null);
     try {
-      if (editing) await api.edit({ ...request, allowBlacklisted, stayId: editing.id });
-      else await api.register({ ...request, allowBlacklisted, allowOutOfHours });
+      if (editing) await api.edit({ ...request, stayId: editing.id });
+      else await api.register(request);
       onSaved();
       onClose();
     } catch (e) {
-      const appErr = toAppError(e);
-      if (appErr.code === "OUT_OF_HOURS") {
-        // No es un bloqueo: es un paso de confirmación. Guardamos el aviso y
-        // dejamos el formulario intacto detrás para poder cancelar o confirmar.
-        setOutPrompt(appErr);
-      } else {
-        setError(appErr);
-      }
+      setError(toAppError(e));
     } finally {
       setBusy(false);
     }
   }
 
-  function confirmBlacklist() {
-    setOkBlacklist(true);
-    submit({ allowBlacklisted: true });
+  function handleSubmit() {
+    if (busy) return;
+    // Aviso previo con Aceptar / Cancelar, salvo que el usuario ya lo haya
+    // aceptado en este diálogo o haya pedido no volver a mostrarlo.
+    if (outOfHours && !ack && !skipConfirm) {
+      setConfirmOpen(true);
+      return;
+    }
+    doRegister();
   }
 
-  function confirmOutOfHours() {
-    setOkOutOfHours(true);
-    setOutPrompt(null);
-    submit({ allowOutOfHours: true });
+  function acceptConfirm() {
+    if (dontShow) {
+      try { localStorage.setItem(SKIP_KEY, "1"); } catch { /* almacenamiento no disponible */ }
+      setSkipConfirm(true);
+    }
+    setAck(true);
+    setConfirmOpen(false);
+    doRegister();
   }
 
   return (
@@ -124,11 +134,23 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
           </div>
         )}
 
+        {outOfHours && (
+          <div className="ooh-notice" role="status">
+            <span className="ooh-notice-icon" aria-hidden>🕒</span>
+            <div className="ooh-notice-body">
+              <strong>{OOH_MESSAGE}</strong>
+              <span className="ooh-notice-meta">
+                {preview?.hoursDay} · horario {preview?.hoursWindow}
+              </span>
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className={`alert ${error.code === "BLACKLIST" ? "alert-warn" : "alert-error"}`}>
             <p>{error.message}</p>
             {error.code === "BLACKLIST" && (
-              <button className="btn-warn" onClick={confirmBlacklist} disabled={busy}>
+              <button className="btn-warn" onClick={() => api.register({ ...request, allowBlacklisted: true }).then(() => { onSaved(); onClose(); }).catch((e) => setError(toAppError(e)))} disabled={busy}>
                 Registrar de todos modos
               </button>
             )}
@@ -137,35 +159,29 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
 
         <div className="actions">
           <button className="btn-ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn-primary" onClick={() => submit()} disabled={busy || !schemeId}>
+          <button className="btn-primary" onClick={handleSubmit} disabled={busy || !schemeId}>
             {editing ? "Guardar cambios" : "Registrar ingreso"}
           </button>
         </div>
       </div>
 
-      {outPrompt && (
-        <div className="overlay" role="alertdialog" aria-modal="true" aria-label="Confirmar ingreso fuera de horario">
-          <div className="dialog exit-dialog">
-            <h2>Ingreso fuera de horario</h2>
-            <p>{outPrompt.message}</p>
-            {outPrompt.details && (
-              <div className="exit-summary">
-                <strong>{outPrompt.details.day}</strong>
-                <span className="muted">
-                  Horario {outPrompt.details.window} · ingreso {outPrompt.details.at}
-                </span>
-              </div>
-            )}
-            <p className="muted">
-              El vehículo puede registrarse, pero quedará marcado como fuera de
-              horario para su revisión. ¿Deseas continuar?
-            </p>
+      {confirmOpen && (
+        <div className="overlay" role="alertdialog" aria-modal="true" aria-label="Confirmar registro fuera de horario">
+          <div className="dialog ooh-confirm">
+            <h2>Fuera del horario laboral</h2>
+            <p>{OOH_MESSAGE}</p>
+            <div className="ooh-summary">
+              <strong>{preview?.hoursDay}</strong>
+              <span className="muted">Horario {preview?.hoursWindow} · ingreso {new Date().toLocaleTimeString()}</span>
+            </div>
+            <label className="ooh-check">
+              <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow(e.target.checked)} />
+              No volver a mostrar esta advertencia
+            </label>
             <div className="actions">
-              <button className="btn-ghost" onClick={() => setOutPrompt(null)} disabled={busy}>
-                Cancelar
-              </button>
-              <button className="btn-primary" onClick={confirmOutOfHours} disabled={busy}>
-                {busy ? "Registrando…" : "Confirmar registro"}
+              <button className="btn-ghost" onClick={() => setConfirmOpen(false)} disabled={busy}>Cancelar</button>
+              <button className="btn-primary" onClick={acceptConfirm} disabled={busy}>
+                {busy ? "Registrando…" : "Aceptar y registrar"}
               </button>
             </div>
           </div>

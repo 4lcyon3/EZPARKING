@@ -41,7 +41,6 @@ type RegisterInput struct {
 	Quantity         int
 	Operator         string
 	AllowBlacklisted bool // confirmación explícita tras la advertencia de lista negra
-	AllowOutOfHours  bool // confirmación explícita tras la advertencia de horario
 }
 
 type EditInput struct {
@@ -66,6 +65,9 @@ type Preview struct {
 	CoverageMinutes int
 	ContractedMinor int64
 	Currency        string
+	OutOfHours      bool
+	HoursDay        string
+	HoursWindow     string
 }
 
 type plan struct {
@@ -84,9 +86,10 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*stay.Stay, e
 		return nil, err
 	}
 
-	// Fuera de horario es un hecho del momento del ingreso. Sin confirmación
-	// explícita se devuelve una advertencia y NO se escribe nada; con
-	// confirmación se registra y queda marcado FUERA_HORARIO para revisión.
+	// Fuera de horario es un hecho del momento del ingreso: se persiste, no se
+	// deriva. No bloquea el registro: el negocio puede aceptar el vehículo y
+	// queda marcado en rojo para su revisión. La advertencia previa vive en la
+	// interfaz; el backend siempre permite y marca.
 	incident := stay.IncidentNone
 	if s.d.Hours != nil {
 		days, err := s.d.Hours.List(ctx)
@@ -99,15 +102,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*stay.Stay, e
 				sched[d.Weekday] = d
 			}
 		}
-		local := now.In(prof.Location())
-		if !sched.IsOpenAt(local) {
-			if !in.AllowOutOfHours {
-				return nil, &OutOfHoursWarning{
-					AtLocal: local.Format("15:04"),
-					DayName: hours.WeekdayNames[int(local.Weekday())],
-					Window:  hoursWindowLabel(sched[int(local.Weekday())]),
-				}
-			}
+		if !sched.IsOpenAt(now.In(prof.Location())) {
 			incident = stay.Incident("FUERA_HORARIO")
 		}
 	}
@@ -220,7 +215,8 @@ func (s *Service) Edit(ctx context.Context, in EditInput) (*stay.Stay, error) {
 }
 
 // Preview muestra al trabajador qué está vendiendo ANTES de confirmar:
-// hasta cuándo llega la cobertura y cuánto cuesta lo contratado.
+// hasta cuándo llega la cobertura, cuánto cuesta lo contratado y si el
+// instante actual cae fuera del horario laboral del establecimiento.
 func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error) {
 	now := s.d.Clock.Now().UTC()
 	prof, err := s.d.Installation.Get(ctx)
@@ -251,6 +247,24 @@ func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error
 			return Preview{}, err
 		}
 		out.ContractedMinor = r.TotalMinor
+	}
+	if s.d.Hours != nil {
+		days, err := s.d.Hours.List(ctx)
+		if err != nil {
+			return Preview{}, err
+		}
+		var sched hours.Schedule
+		for _, d := range days {
+			if d.Weekday >= 0 && d.Weekday <= 6 {
+				sched[d.Weekday] = d
+			}
+		}
+		local := now.In(prof.Location())
+		if !sched.IsOpenAt(local) {
+			out.OutOfHours = true
+			out.HoursDay = hours.WeekdayNames[int(local.Weekday())]
+			out.HoursWindow = hoursWindowLabel(sched[int(local.Weekday())])
+		}
 	}
 	return out, nil
 }
@@ -320,7 +334,7 @@ func (s *Service) checkBlacklist(ctx context.Context, plate vehicle.Plate, allow
 	return &BlacklistWarning{Plate: string(plate), Reason: reason}
 }
 
-// hoursWindowLabel describe la ventana de un día para el mensaje de advertencia.
+// hoursWindowLabel describe la ventana de un día para los avisos de horario.
 func hoursWindowLabel(d hours.Day) string {
 	switch {
 	case d.AlwaysOpen:

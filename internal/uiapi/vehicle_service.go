@@ -65,7 +65,6 @@ type RegisterRequest struct {
 	Quantity         int    `json:"quantity"`
 	Operator         string `json:"operator"`
 	AllowBlacklisted bool   `json:"allowBlacklisted"`
-	AllowOutOfHours  bool   `json:"allowOutOfHours"`
 }
 
 type EditRequest struct {
@@ -101,6 +100,9 @@ type PreviewDTO struct {
 	CoverageMinutes int    `json:"coverageMinutes"`
 	ContractedMinor int64  `json:"contractedMinor"`
 	Currency        string `json:"currency"`
+	OutOfHours      bool   `json:"outOfHours"`
+	HoursDay        string `json:"hoursDay"`
+	HoursWindow     string `json:"hoursWindow"`
 }
 
 func (s *VehicleService) Catalog() (CatalogDTO, error) {
@@ -133,6 +135,7 @@ func (s *VehicleService) Preview(r RegisterRequest) (PreviewDTO, error) {
 		Plate: string(p.Plate), RequiresPlate: p.RequiresPlate, SchemeName: p.SchemeName,
 		Unit: string(p.Unit), Quantity: p.Quantity, HasCoverage: p.HasCoverage,
 		CoverageMinutes: p.CoverageMinutes, ContractedMinor: p.ContractedMinor, Currency: string(p.Currency),
+		OutOfHours: p.OutOfHours, HoursDay: p.HoursDay, HoursWindow: p.HoursWindow,
 	}
 	if p.HasCoverage {
 		out.CoverageUntil = p.CoverageUntil.UTC().Format(time.RFC3339)
@@ -210,8 +213,7 @@ func (s *VehicleService) typeMap(ctx context.Context) (map[int64]vehicle.Type, e
 func toRegisterInput(r RegisterRequest) ingress.RegisterInput {
 	return ingress.RegisterInput{
 		VehicleTypeID: r.VehicleTypeID, Plate: r.Plate, Description: r.Description,
-		SchemeID: r.SchemeID, Quantity: r.Quantity, Operator: r.Operator,
-		AllowBlacklisted: r.AllowBlacklisted, AllowOutOfHours: r.AllowOutOfHours,
+		SchemeID: r.SchemeID, Quantity: r.Quantity, Operator: r.Operator, AllowBlacklisted: r.AllowBlacklisted,
 	}
 }
 

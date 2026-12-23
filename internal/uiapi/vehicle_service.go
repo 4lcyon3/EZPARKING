@@ -65,6 +65,7 @@ type RegisterRequest struct {
 	Quantity         int    `json:"quantity"`
 	Operator         string `json:"operator"`
 	AllowBlacklisted bool   `json:"allowBlacklisted"`
+	AllowOutOfHours  bool   `json:"allowOutOfHours"`
 }
 
 type EditRequest struct {
@@ -162,13 +163,11 @@ func (s *VehicleService) Edit(r EditRequest) (StayDTO, error) {
 func (s *VehicleService) List(r ListRequest) (PageDTO, error) {
 	ctx := context.Background()
 	f := stay.Filter{PlateQuery: r.Plate, TypeID: r.VehicleTypeID, Limit: r.Limit, Offset: r.Offset}
-
 	f.SortBy, f.SortDesc = r.SortBy, r.SortDesc
 	if r.Financial != "" {
 		fin := stay.Financial(r.Financial)
 		f.Financial = &fin
 	}
-
 	if r.OnlyInside {
 		inside := stay.OccupancyInside
 		f.Occupancy = &inside
@@ -211,7 +210,8 @@ func (s *VehicleService) typeMap(ctx context.Context) (map[int64]vehicle.Type, e
 func toRegisterInput(r RegisterRequest) ingress.RegisterInput {
 	return ingress.RegisterInput{
 		VehicleTypeID: r.VehicleTypeID, Plate: r.Plate, Description: r.Description,
-		SchemeID: r.SchemeID, Quantity: r.Quantity, Operator: r.Operator, AllowBlacklisted: r.AllowBlacklisted,
+		SchemeID: r.SchemeID, Quantity: r.Quantity, Operator: r.Operator,
+		AllowBlacklisted: r.AllowBlacklisted, AllowOutOfHours: r.AllowOutOfHours,
 	}
 }
 

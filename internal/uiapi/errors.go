@@ -79,10 +79,15 @@ func MarshalError(err error) []byte {
 	out := appError{Code: "INTERNAL", Message: err.Error()}
 
 	var w *ingress.BlacklistWarning
+	var oh *ingress.OutOfHoursWarning
 	if errors.As(err, &w) {
 		out.Code = "BLACKLIST"
 		out.Message = w.Error()
 		out.Details = map[string]string{"plate": w.Plate, "reason": w.Reason}
+	} else if errors.As(err, &oh) {
+		out.Code = "OUT_OF_HOURS"
+		out.Message = oh.Error()
+		out.Details = map[string]string{"at": oh.AtLocal, "day": oh.DayName, "window": oh.Window}
 	} else {
 		for known, code := range errorCodes {
 			if errors.Is(err, known) {

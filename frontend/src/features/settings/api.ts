@@ -69,7 +69,8 @@ export const settingsApi = {
   saveBusiness: (b: Business) => ConfigService.SaveBusiness({ ...b, operator: OP }) as Promise<void>,
   setExitMode: (mode: string) => ConfigService.SetExitMode(mode, OP) as Promise<void>,
   setPIN: (pin: string) => ConfigService.SetPIN(pin, OP) as Promise<void>,
-
+  pinConfigured: () => ConfigService.PINConfigured() as Promise<boolean>,
+  verifyPin: (pin: string) => ConfigService.VerifyPIN(pin) as Promise<void>,
   catalog: (kind: CatalogKind) => ConfigService.Catalog(kind) as Promise<Row[]>,
   saveCatalog: (kind: CatalogKind, r: Row) => ConfigService.SaveCatalog(kind, r, OP) as Promise<void>,
   setCatalogActive: (kind: CatalogKind, id: number, active: boolean) =>
@@ -77,7 +78,6 @@ export const settingsApi = {
   removalInfo: (kind: CatalogKind, id: number) => ConfigService.RemovalInfo(kind, id) as Promise<RemovalInfo>,
   removeCatalog: (kind: CatalogKind, id: number) => ConfigService.RemoveCatalog(kind, id, OP) as Promise<RemovalInfo>,
   restoreCatalog: (kind: CatalogKind, id: number) => ConfigService.RestoreCatalog(kind, id, OP) as Promise<void>,
-
   hours: () => ConfigService.Hours() as Promise<HoursDay[]>,
   saveHours: (days: HoursDay[]) => ConfigService.SaveHours(days, OP) as Promise<void>,
   notifications: () => ConfigService.Notifications() as Promise<NotificationRule[]>,

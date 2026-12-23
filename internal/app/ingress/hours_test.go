@@ -57,6 +57,10 @@ func weekdaySchedule() []hours.Day {
 	return days
 }
 
+// TestIngresoFueraDeHorario verifica la PERSISTENCIA de la incidencia.
+// El flujo de advertencia (sin confirmar no se escribe) lo cubre
+// hours_warning_test.go; aquí se confirma explícitamente para comprobar que
+// el registro queda marcado FUERA_HORARIO.
 func TestIngresoFueraDeHorario(t *testing.T) {
 	ctx := context.Background()
 	// Domingo 2026-12-20, 03:00: dentro de la cola del turno del sábado.
@@ -78,12 +82,13 @@ func TestIngresoFueraDeHorario(t *testing.T) {
 	}
 
 	// Avanzamos a las 22:00 del domingo cerrado: fuera de horario.
+	// Se confirma explícitamente para probar que la incidencia se persiste.
 	clock.Advance(19 * time.Hour)
 	fuera, err := svc.Register(ctx, ingress.RegisterInput{
-		VehicleTypeID: 1, Plate: "HOR-02", SchemeID: 1, Operator: "op1",
+		VehicleTypeID: 1, Plate: "HOR-02", SchemeID: 1, Operator: "op1", AllowOutOfHours: true,
 	})
 	if err != nil {
-		t.Fatalf("ingreso fuera de horario: %v", err)
+		t.Fatalf("ingreso fuera de horario confirmado: %v", err)
 	}
 	got, err = svc.Get(ctx, fuera.ID)
 	if err != nil {

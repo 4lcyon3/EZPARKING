@@ -40,7 +40,8 @@ type RegisterInput struct {
 	SchemeID         int64
 	Quantity         int
 	Operator         string
-	AllowBlacklisted bool // confirmación explícita tras la advertencia
+	AllowBlacklisted bool // confirmación explícita tras la advertencia de lista negra
+	AllowOutOfHours  bool // confirmación explícita tras la advertencia de horario
 }
 
 type EditInput struct {
@@ -78,14 +79,14 @@ type plan struct {
 
 func (s *Service) Register(ctx context.Context, in RegisterInput) (*stay.Stay, error) {
 	now := s.d.Clock.Now().UTC()
-
 	prof, err := s.d.Installation.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	// Fuera de horario es un hecho del momento del ingreso: se persiste, no se
-	// deriva. No bloquea el registro: el negocio puede aceptar el vehículo y
-	// queda marcado en rojo para su revisión.
+
+	// Fuera de horario es un hecho del momento del ingreso. Sin confirmación
+	// explícita se devuelve una advertencia y NO se escribe nada; con
+	// confirmación se registra y queda marcado FUERA_HORARIO para revisión.
 	incident := stay.IncidentNone
 	if s.d.Hours != nil {
 		days, err := s.d.Hours.List(ctx)
@@ -98,10 +99,19 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*stay.Stay, e
 				sched[d.Weekday] = d
 			}
 		}
-		if !sched.IsOpenAt(now.In(prof.Location())) {
+		local := now.In(prof.Location())
+		if !sched.IsOpenAt(local) {
+			if !in.AllowOutOfHours {
+				return nil, &OutOfHoursWarning{
+					AtLocal: local.Format("15:04"),
+					DayName: hours.WeekdayNames[int(local.Weekday())],
+					Window:  hoursWindowLabel(sched[int(local.Weekday())]),
+				}
+			}
 			incident = stay.Incident("FUERA_HORARIO")
 		}
 	}
+
 	vt, plate, err := s.checkVehicle(ctx, in.VehicleTypeID, in.Plate, 0)
 	if err != nil {
 		return nil, err
@@ -225,7 +235,6 @@ func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error
 	if err != nil {
 		return Preview{}, err
 	}
-
 	out := Preview{
 		Plate: vehicle.Normalize(in.Plate), RequiresPlate: vt.RequiresPlate,
 		SchemeName: p.scheme.Name, Unit: p.scheme.Unit, Quantity: p.quantity,
@@ -309,6 +318,18 @@ func (s *Service) checkBlacklist(ctx context.Context, plate vehicle.Plate, allow
 		return nil
 	}
 	return &BlacklistWarning{Plate: string(plate), Reason: reason}
+}
+
+// hoursWindowLabel describe la ventana de un día para el mensaje de advertencia.
+func hoursWindowLabel(d hours.Day) string {
+	switch {
+	case d.AlwaysOpen:
+		return "24 h"
+	case d.Closed:
+		return "Cerrado"
+	default:
+		return d.OpenLocal + "–" + d.CloseLocal
+	}
 }
 
 func (s *Service) plan(ctx context.Context, schemeID, typeID int64, qty int, entry time.Time, loc *time.Location) (plan, error) {

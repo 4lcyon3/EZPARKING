@@ -6,7 +6,7 @@ import { ExpensesView } from "../features/expenses/ExpensesView";
 import { ReportsView } from "../features/reports/ReportsView";
 import { TariffsView } from "../features/tariffs/TariffsView";
 import { SettingsView } from "../features/settings/SettingsView";
-
+import { SettingsGate } from "../features/settings/SettingsGate";
 import "./app-shell.css";
 
 const NAV = [
@@ -16,7 +16,7 @@ const NAV = [
   { id: "tarifas", label: "Tarifas", icon: "💲", note: "" },
   { id: "listanegra", label: "Lista negra", icon: "⛔", note: "" },
   { id: "reportes", label: "Reportes", icon: "📈", note: "" },
-    { id: "config", label: "Configuración", icon: "⚙️", note: "" },
+  { id: "config", label: "Configuración", icon: "⚙️", note: "" },
 ] as const;
 
 type ViewId = (typeof NAV)[number]["id"];
@@ -58,7 +58,6 @@ export function AppShell({ version, vendor }: Props) {
           <div className="shell-logo">e</div>
           <strong>ezparking</strong>
         </div>
-
         <nav className="shell-nav">
           {NAV.map((n) => (
             <button key={n.id} className={`shell-link ${n.id === view ? "is-active" : ""}`}
@@ -69,7 +68,6 @@ export function AppShell({ version, vendor }: Props) {
             </button>
           ))}
         </nav>
-
         <p className="shell-foot">v{version} · by {vendor}</p>
       </aside>
 
@@ -87,7 +85,9 @@ export function AppShell({ version, vendor }: Props) {
         ) : view === "reportes" ? (
           <ReportsView />
         ) : view === "config" ? (
-          <SettingsView />
+          <SettingsGate onExit={() => go("vehiculos")}>
+            <SettingsView />
+          </SettingsGate>
         ) : (
           <>
             <h1 style={{ margin: "0 0 var(--s4)", fontSize: 20 }}>{current.label}</h1>

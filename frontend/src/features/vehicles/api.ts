@@ -59,6 +59,7 @@ export interface RegisterReq {
   quantity: number;
   operator: string;
   allowBlacklisted?: boolean;
+  allowOutOfHours?: boolean;
 }
 
 export interface Preview {
@@ -81,9 +82,12 @@ export const api = {
     financial: string; sortBy: string; sortDesc: boolean;
     limit: number; offset: number;
   }) => VehicleService.List(r) as Promise<Page>,
-  preview: (r: RegisterReq) => VehicleService.Preview({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Preview>,
-  register: (r: RegisterReq) => VehicleService.Register({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
-  edit: (r: RegisterReq & { stayId: number }) => VehicleService.Edit({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
+  preview: (r: RegisterReq) =>
+    VehicleService.Preview({ ...r, allowBlacklisted: r.allowBlacklisted ?? false, allowOutOfHours: r.allowOutOfHours ?? false }) as Promise<Preview>,
+  register: (r: RegisterReq) =>
+    VehicleService.Register({ ...r, allowBlacklisted: r.allowBlacklisted ?? false, allowOutOfHours: r.allowOutOfHours ?? false }) as Promise<Stay>,
+  edit: (r: RegisterReq & { stayId: number }) =>
+    VehicleService.Edit({ ...r, allowBlacklisted: r.allowBlacklisted ?? false }) as Promise<Stay>,
 };
 
 export type { AppError as VehicleAppError };

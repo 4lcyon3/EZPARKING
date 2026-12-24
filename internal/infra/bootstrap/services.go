@@ -6,6 +6,7 @@ import (
 	appconfig "github.com/4lcyon3/ezparking/internal/app/config"
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
+	appmaintenance "github.com/4lcyon3/ezparking/internal/app/maintenance"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
@@ -139,4 +140,19 @@ func (r *Runtime) NotifyDeps() appnotify.Deps {
 		Backup: backup.State{Dir: dir},
 		Clock:  platform.SystemClock{},
 	}
+}
+
+func (r *Runtime) MaintenanceDeps() (appmaintenance.Deps, error) {
+	m, err := backup.NewManager(r.DB)
+	if err != nil {
+		return appmaintenance.Deps{}, err
+	}
+	return appmaintenance.Deps{
+		Backups:  m,
+		Settings: sqlite.NewSettingsRepo(r.DB),
+		Hasher:   security.PINHasher{},
+		Audit:    sqlite.NewAuditWriter(r.DB),
+		Clock:    platform.SystemClock{},
+		Repo:     sqlite.NewMaintenanceRepo(r.DB),
+	}, nil
 }

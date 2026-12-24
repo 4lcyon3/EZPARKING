@@ -3,20 +3,25 @@ package main
 import (
 	"context"
 	"embed"
+	"fmt"
 	"log"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/4lcyon3/ezparking/internal/app/billing"
 	appconfig "github.com/4lcyon3/ezparking/internal/app/config"
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
+	appmaintenance "github.com/4lcyon3/ezparking/internal/app/maintenance"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
+	"github.com/4lcyon3/ezparking/internal/infra/backup"
 	"github.com/4lcyon3/ezparking/internal/infra/bootstrap"
+	"github.com/4lcyon3/ezparking/internal/infra/sqlite"
 	"github.com/4lcyon3/ezparking/internal/uiapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -32,6 +37,12 @@ const (
 )
 
 func main() {
+	if res, err := backup.ApplyPending(); err != nil {
+		fmt.Fprintln(os.Stderr, "restauración pendiente no aplicada:", err)
+	} else if res.Applied {
+		fmt.Println("Restauración aplicada desde", res.Source, "· estado previo guardado en", res.SafetyCopy)
+	}
+
 	rt, err := bootstrap.Start(context.Background())
 	if err != nil {
 		log.Fatalf("arranque: %v", err)
@@ -60,6 +71,20 @@ func main() {
 	tariffSvc := apptariff.New(rt.TariffDeps())
 	configSvc := appconfig.New(rt.ConfigDeps())
 	notifySvc := appnotify.New(rt.NotifyDeps())
+	maintenanceDeps, err := rt.MaintenanceDeps()
+	if err != nil {
+		panic(err)
+	}
+	maintenanceSvc := appmaintenance.New(maintenanceDeps)
+	maintenanceAuto := appmaintenance.NewAuto(maintenanceSvc, sqlite.NewMaintenanceRepo(rt.DB))
+	maintenanceAuto.Start()
+	defer func() {
+		if r := maintenanceAuto.Stop(); r.Error != "" {
+			fmt.Fprintln(os.Stderr, "respaldo de cierre falló:", r.Error)
+		} else if r.Created {
+			fmt.Println("Respaldo de cierre creado:", r.Name)
+		}
+	}()
 
 	app := application.New(application.Options{
 		Name:        "ezparking",
@@ -77,6 +102,7 @@ func main() {
 			application.NewService(uiapi.NewTariffService(tariffSvc)),
 			application.NewService(uiapi.NewConfigService(configSvc)),
 			application.NewService(uiapi.NewNotifyService(notifySvc)),
+			application.NewService(uiapi.NewMaintenanceService(maintenanceSvc, maintenanceAuto)),
 		},
 		MarshalError: uiapi.MarshalError,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},

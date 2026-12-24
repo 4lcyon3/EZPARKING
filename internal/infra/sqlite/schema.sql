@@ -37,6 +37,18 @@ CREATE TABLE installation_profile(
   pais TEXT, timezone TEXT NOT NULL, idioma TEXT NOT NULL,
   onboarding_completado INTEGER NOT NULL DEFAULT 0, creado_utc TEXT NOT NULL, nombre_negocio TEXT NOT NULL DEFAULT '', documento TEXT, direccion TEXT, telefono TEXT, actualizado_utc TEXT);
 
+CREATE TABLE maintenance_settings(
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  auto_enabled INTEGER NOT NULL DEFAULT 1 CHECK(auto_enabled IN(0,1)),
+  interval_minutes INTEGER NOT NULL DEFAULT 60 CHECK(interval_minutes BETWEEN 5 AND 1440),
+  keep_copies INTEGER NOT NULL DEFAULT 14 CHECK(keep_copies BETWEEN 1 AND 200),
+  backup_on_exit INTEGER NOT NULL DEFAULT 1 CHECK(backup_on_exit IN(0,1)),
+  last_attempt_utc TEXT,
+  last_success_utc TEXT,
+  last_name TEXT,
+  last_error TEXT,
+  skipped_count INTEGER NOT NULL DEFAULT 0, last_activity TEXT NOT NULL DEFAULT '');
+
 CREATE TABLE notification_rules(
   evento TEXT PRIMARY KEY,
   activo INTEGER NOT NULL DEFAULT 1 CHECK(activo IN(0,1)),

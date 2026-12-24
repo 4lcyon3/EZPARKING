@@ -89,6 +89,21 @@ export function VehiclesView() {
     return () => clearTimeout(id);
   }, [notice]);
 
+  useEffect(() => {
+    const openEntry = () => setEditing({});
+    const focusSearch = () => {
+      const el = document.getElementById("f-plate") as HTMLInputElement | null;
+      el?.focus();
+      el?.select();
+    };
+    window.addEventListener("ezparking:new-entry", openEntry);
+    window.addEventListener("ezparking:focus-search", focusSearch);
+    return () => {
+      window.removeEventListener("ezparking:new-entry", openEntry);
+      window.removeEventListener("ezparking:focus-search", focusSearch);
+    };
+  }, []);
+
   const hasFilters = plate !== "" || typeId !== 0 || financial !== "" || onlyInside;
 
   const range = useMemo(() => {

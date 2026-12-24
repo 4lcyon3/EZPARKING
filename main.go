@@ -12,6 +12,7 @@ import (
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
+	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
@@ -58,6 +59,7 @@ func main() {
 	reportSvc := appreport.New(rt.ReportDeps())
 	tariffSvc := apptariff.New(rt.TariffDeps())
 	configSvc := appconfig.New(rt.ConfigDeps())
+	notifySvc := appnotify.New(rt.NotifyDeps())
 
 	app := application.New(application.Options{
 		Name:        "ezparking",
@@ -74,6 +76,7 @@ func main() {
 			application.NewService(uiapi.NewReportService(reportSvc)),
 			application.NewService(uiapi.NewTariffService(tariffSvc)),
 			application.NewService(uiapi.NewConfigService(configSvc)),
+			application.NewService(uiapi.NewNotifyService(notifySvc)),
 		},
 		MarshalError: uiapi.MarshalError,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},

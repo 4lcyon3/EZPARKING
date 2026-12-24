@@ -42,6 +42,12 @@ export function BlacklistView() {
     return () => clearTimeout(id);
   }, [notice]);
 
+  useEffect(() => {
+    const openBlacklist = () => setEditing("new");
+    window.addEventListener("ezparking:new-blacklist", openBlacklist);
+    return () => window.removeEventListener("ezparking:new-blacklist", openBlacklist);
+  }, []);
+
   const range = useMemo(() => {
     if (total === 0) return "Sin registros";
     return `${offset + 1}–${Math.min(offset + items.length, total)} de ${total}`;

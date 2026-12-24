@@ -7,9 +7,11 @@ import (
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
+	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
+	"github.com/4lcyon3/ezparking/internal/infra/backup"
 	"github.com/4lcyon3/ezparking/internal/infra/export"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
 	"github.com/4lcyon3/ezparking/internal/infra/security"
@@ -121,5 +123,20 @@ func (r *Runtime) ConfigDeps() appconfig.Deps {
 		Tx:           sqlite.NewTxManager(r.DB),
 		Clock:        platform.SystemClock{},
 		Lifecycle:    sqlite.NewCatalogLifecycleRepo(r.DB),
+	}
+}
+
+func (r *Runtime) NotifyDeps() appnotify.Deps {
+	// Usa EXACTAMENTE la misma carpeta que ya pasas a backup.Create en el
+	// arranque; si difiere, el evaluador miraría otro directorio.
+	dir, err := platform.SubDir("backups")
+	if err != nil {
+		dir = ""
+	}
+	return appnotify.Deps{
+		Rules:  sqlite.NewNotificationRepo(r.DB),
+		Feed:   sqlite.NewAlertFeed(r.DB),
+		Backup: backup.State{Dir: dir},
+		Clock:  platform.SystemClock{},
 	}
 }

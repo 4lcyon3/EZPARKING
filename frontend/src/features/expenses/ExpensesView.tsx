@@ -71,6 +71,12 @@ export function ExpensesView() {
     return () => clearTimeout(id);
   }, [notice]);
 
+    useEffect(() => {
+    const openExpense = () => setCreating(true);
+    window.addEventListener("ezparking:new-expense", openExpense);
+    return () => window.removeEventListener("ezparking:new-expense", openExpense);
+  }, []);
+
   const range = useMemo(() => {
     if (total === 0) return "Sin egresos";
     return `${offset + 1}–${Math.min(offset + items.length, total)} de ${total}`;

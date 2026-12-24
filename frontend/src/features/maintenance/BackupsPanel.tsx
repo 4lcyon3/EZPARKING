@@ -38,7 +38,6 @@ export function BackupsPanel() {
   const [cancelling, setCancelling] = useState(false);
 
   const toastId = useRef(0);
-  const outcomeAnnounced = useRef(false);
 
   const push = useCallback((level: Level, text: string, sticky = false) => {
     toastId.current += 1;
@@ -69,16 +68,6 @@ export function BackupsPanel() {
         setIntervalValue(st.auto.intervalMinutes);
         setKeep(st.auto.keepCopies);
         setOnExit(st.auto.backupOnExit);
-      }
-      // El resultado del arranque se anuncia una sola vez por sesión: ocurrió
-      // antes de que hubiera interfaz y el administrador debe enterarse.
-      if (st.outcome.present && !outcomeAnnounced.current) {
-        outcomeAnnounced.current = true;
-        if (st.outcome.applied) {
-          push("ok", `Restauración aplicada correctamente desde ${st.outcome.source}.`, true);
-        } else {
-          push("bad", `No se pudo restaurar: ${st.outcome.error}`, true);
-        }
       }
     } catch (e) {
       setError(maintenanceErrorText(toAppError(e)));
@@ -195,7 +184,6 @@ export function BackupsPanel() {
   async function acknowledge() {
     try {
       await maintenanceApi.acknowledgeRestore(OP);
-      outcomeAnnounced.current = false;
       await load();
     } catch (e) {
       push("bad", maintenanceErrorText(toAppError(e)));

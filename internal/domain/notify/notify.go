@@ -41,6 +41,12 @@ var Events = []Event{
 		Code: "RESPALDO_FALLIDO", Label: "Respaldo fallido",
 		Description: "La copia de seguridad programada no pudo completarse.",
 	},
+	{
+		// Ocurre durante el arranque, antes de que exista interfaz. Sin este
+		// evento, un fallo al restaurar solo se vería abriendo Respaldos.
+		Code: "RESTAURACION", Label: "Resultado de restauración",
+		Description: "Informa si la copia restaurada se aplicó al reiniciar, o por qué falló.",
+	},
 }
 
 func EventByCode(code string) (Event, bool) {

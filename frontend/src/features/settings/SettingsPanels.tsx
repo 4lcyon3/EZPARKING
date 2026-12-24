@@ -394,7 +394,8 @@ export function NotificationsPanel({ onNotice }: { onNotice: (m: string) => void
 
       <p className="cfg-note muted">
         Por ahora se guarda tu preferencia por evento. La emisión de avisos en pantalla llega con
-        el evaluador de notificaciones, que leerá estas mismas reglas.
+        el evaluador de notificaciones, que leerá estas mismas reglas. 
+        <b> En el caso de la RESTAURACIÓN debe pulsar los "Entendido" en Respaldos, para que se apliquen correctamente los cambios</b>
       </p>
     </div>
   );

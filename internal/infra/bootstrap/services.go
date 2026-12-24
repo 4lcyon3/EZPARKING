@@ -128,18 +128,20 @@ func (r *Runtime) ConfigDeps() appconfig.Deps {
 }
 
 func (r *Runtime) NotifyDeps() appnotify.Deps {
-	// Usa EXACTAMENTE la misma carpeta que ya pasas a backup.Create en el
-	// arranque; si difiere, el evaluador miraría otro directorio.
 	dir, err := platform.SubDir("backups")
 	if err != nil {
 		dir = ""
 	}
-	return appnotify.Deps{
+	deps := appnotify.Deps{
 		Rules:  sqlite.NewNotificationRepo(r.DB),
 		Feed:   sqlite.NewAlertFeed(r.DB),
 		Backup: backup.State{Dir: dir},
 		Clock:  platform.SystemClock{},
 	}
+	if mgr, err := backup.NewManager(r.DB); err == nil {
+		deps.Restore = mgr
+	}
+	return deps
 }
 
 func (r *Runtime) MaintenanceDeps() (appmaintenance.Deps, error) {

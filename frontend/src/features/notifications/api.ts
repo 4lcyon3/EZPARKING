@@ -35,9 +35,12 @@ export const notifyApi = {
 // SEVERITY_BY_CODE refleja la clasificación del evaluador en Go
 // (internal/app/notify/service.go). Se usa solo para explicar la gravedad de
 // cada evento; las filas usan la severidad que ya trae el aviso del backend.
+// RESTAURACION se muestra por su caso más grave: aplicada es aviso, fallida
+// es crítica, y esa decisión la toma el evaluador con el resultado real.
 export const SEVERITY_BY_CODE: Record<string, Severity> = {
   FUGA: "CRITICO",
   RESPALDO_FALLIDO: "CRITICO",
+  RESTAURACION: "CRITICO",
   PERIODO_VENCIDO: "AVISO",
   FUERA_HORARIO: "AVISO",
   LISTA_NEGRA: "AVISO",
@@ -49,13 +52,13 @@ export const SEVERITY_INFO: Record<Severity, { title: string; lead: string; deta
     title: "Crítico",
     lead: "Hay dinero o datos en riesgo. Atiéndelo ahora.",
     detail:
-      "Un vehículo se retiró sin pagar, o la copia de seguridad no existe, está vencida o no superó la verificación de integridad. Si no se actúa, se pierde ingresos o no se podrá recuperar la información.",
+      "Un vehículo se retiró sin pagar, la copia de seguridad no existe o no superó la verificación, o una restauración no pudo aplicarse al reiniciar. Si no se actúa, se pierde ingresos o no se podrá recuperar la información.",
   },
   AVISO: {
     title: "Aviso",
     lead: "Requiere revisión, pero no hay pérdida inmediata.",
     detail:
-      "Situaciones que conviene confirmar durante el turno: cobertura contratada vencida, permanencia por encima del umbral, ingreso fuera del horario laboral o ingreso de una placa restringida.",
+      "Situaciones que conviene confirmar durante el turno: cobertura contratada vencida, permanencia por encima del umbral, ingreso fuera del horario laboral, ingreso de una placa restringida o una restauración aplicada correctamente.",
   },
 };
 
@@ -132,6 +135,7 @@ export const ALERT_ICONS: Record<string, string> = {
   FUGA: "⚠️",
   PERMANENCIA_PROLONGADA: "⏳",
   RESPALDO_FALLIDO: "💾",
+  RESTAURACION: "♻️",
 };
 
 export function ago(iso: string): string {

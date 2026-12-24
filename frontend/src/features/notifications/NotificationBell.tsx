@@ -68,7 +68,12 @@ export function NotificationBell({ onGoToVehicles, onCountChange }: Props) {
       setError("");
 
       // El arranque no inunda de toasts: el contador del menú ya informa.
-      if (!firstLoad.current && fresh.length > 0) {
+      // Excepción: una restauración fallida ocurrió antes de que hubiera
+      // interfaz y no puede esperar a que el operador abra la bandeja.
+      const boot = fresh.find((a) => a.code === "RESTAURACION" && a.severity === "CRITICO");
+      if (boot) {
+        setToast({ alert: boot, extra: fresh.length - 1 });
+      } else if (!firstLoad.current && fresh.length > 0) {
         setToast({ alert: fresh[0], extra: fresh.length - 1 });
       }
       firstLoad.current = false;

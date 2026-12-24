@@ -91,19 +91,27 @@ type BackupState interface {
 	Check(ctx context.Context, path string) error
 }
 
+// RestoreSource expone el resultado de la última restauración aplicada en el
+// arranque. Ese momento no tiene interfaz, así que el aviso debe salir por el
+// canal normal de notificaciones en cuanto la aplicación abre.
+type RestoreSource interface {
+	Outcome() (ports.RestoreOutcome, error)
+}
+
 type Deps struct {
-	Rules  RuleSource
-	Feed   Feed
-	Backup BackupState
-	Clock  ports.Clock
+	Rules   RuleSource
+	Feed    Feed
+	Backup  BackupState
+	Restore RestoreSource // opcional
+	Clock   ports.Clock
 }
 
 type Service struct {
 	d Deps
 
 	mu           sync.Mutex
-	checked      map[string]string
-	checkedOrder []string
+	checked      map[string]string // ruta → error de verificación ("" = sano)
+	checkedOrder []string          // orden de inserción para acotar el caché
 }
 
 func New(d Deps) *Service {
@@ -163,6 +171,8 @@ func (s *Service) Pending(ctx context.Context) ([]Alert, error) {
 		for _, f := range limitStays(rows) {
 			elapsed := int(now.Sub(f.EntryAt).Minutes())
 			out = append(out, Alert{
+				// La clave NO incluye la permanencia: si lo hiciera, el aviso
+				// cambiaría de identidad cada minuto y el visto no serviría.
 				Key: "PERMANENCIA_PROLONGADA:stay:" + itoa(f.ID), Code: r.Event.Code, Label: r.Event.Label,
 				Severity:  SeverityWarning,
 				Message:   fmt.Sprintf("Lleva %s dentro, por encima del umbral de %d min.", humanMinutes(elapsed), minutes),
@@ -222,6 +232,36 @@ func (s *Service) Pending(ctx context.Context) ([]Alert, error) {
 			return nil, err
 		}
 		if a.Key != "" {
+			out = append(out, a)
+		}
+	}
+
+	if r, ok := active["RESTAURACION"]; ok && s.d.Restore != nil {
+		res, err := s.d.Restore.Outcome()
+		if err != nil {
+			return nil, err
+		}
+		if !res.At.IsZero() {
+			a := Alert{
+				// La marca de tiempo identifica este arranque concreto: el
+				// aviso es estable entre sondeos y nuevo si hay otro intento.
+				Key:       "RESTAURACION:" + res.At.UTC().Format("20060102150405"),
+				Code:      r.Event.Code,
+				Label:     r.Event.Label,
+				Reference: res.Source,
+				At:        res.At,
+			}
+			if res.Applied {
+				a.Severity = SeverityWarning
+				a.Message = "La copia se aplicó correctamente al reiniciar."
+				if res.SafetyCopy != "" {
+					a.Message += " El estado anterior quedó guardado en " + res.SafetyCopy + "."
+				}
+			} else {
+				a.Severity = SeverityCritical
+				a.Message = "La restauración no se aplicó: " + res.Error +
+					" La aplicación sigue usando los datos actuales."
+			}
 			out = append(out, a)
 		}
 	}

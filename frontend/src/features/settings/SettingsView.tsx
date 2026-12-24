@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { settingsApi, settingsErrorText, toAppError, type CatalogKind, type Overview } from "./api";
 import { CatalogPanel } from "./CatalogPanel";
 import { BackupsPanel } from "../maintenance/BackupsPanel";
+import { DiagnosticsPanel } from "../diagnostics/DiagnosticsPanel";
 import {
   BusinessPanel, OperationPanel, SecurityPanel, HoursPanel, NotificationsPanel,
 } from "./SettingsPanels";
@@ -19,6 +20,7 @@ const TABS = [
   { id: "seguridad", label: "Seguridad", icon: "🔒" },
   { id: "horarios", label: "Horarios", icon: "🕒" },
   { id: "notificaciones", label: "Notificaciones", icon: "🔔" },
+  { id: "diagnostico", label: "Ayuda y soporte", icon: "📝" },
   { id: "respaldos", label: "Respaldos/Backups", icon: "💾" },
 ] as const;
 
@@ -124,6 +126,7 @@ export function SettingsView() {
                 currency={overview.currency} digits={overview.minorDigits}
                 onNotice={setNotice} />
             )}
+            {tab === "diagnostico" && <DiagnosticsPanel />}
             {tab === "respaldos" && <BackupsPanel />}
           </div>
         </div>

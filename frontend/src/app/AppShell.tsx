@@ -9,6 +9,7 @@ import { SettingsView } from "../features/settings/SettingsView";
 import { SettingsGate } from "../features/settings/SettingsGate";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { CommandPalette } from "./CommandPalette";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import type { Command } from "./commands";
 import { comboOf, isEditable, prettyShortcut } from "../lib/keyboard";
@@ -212,6 +213,7 @@ export function AppShell({ version, vendor }: Props) {
       </aside>
 
       <main className="shell-main" id="contenido" tabIndex={-1}>
+        <ErrorBoundary key={view}>
         {view === "panel" ? (
           <DashboardView />
         ) : view === "vehiculos" ? (
@@ -229,6 +231,7 @@ export function AppShell({ version, vendor }: Props) {
             <SettingsView />
           </SettingsGate>
         )}
+        </ErrorBoundary>
       </main>
 
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}

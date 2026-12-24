@@ -6,6 +6,7 @@ import (
 
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	"github.com/4lcyon3/ezparking/internal/domain"
+	"github.com/4lcyon3/ezparking/internal/domain/ports"
 	"github.com/4lcyon3/ezparking/internal/domain/pricing"
 )
 
@@ -96,6 +97,11 @@ func MarshalError(err error) []byte {
 				break
 			}
 		}
+	}
+	if errorLog != nil && out.Code == "INTERNAL" {
+		errorLog.Write(ports.LogEntry{
+			Level: "ERROR", Source: "backend", Code: "INTERNAL", Message: out.Message,
+		})
 	}
 	b, mErr := json.Marshal(out)
 	if mErr != nil {

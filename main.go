@@ -11,6 +11,7 @@ import (
 
 	"github.com/4lcyon3/ezparking/internal/app/billing"
 	appconfig "github.com/4lcyon3/ezparking/internal/app/config"
+	appdiagnostics "github.com/4lcyon3/ezparking/internal/app/diagnostics"
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmaintenance "github.com/4lcyon3/ezparking/internal/app/maintenance"
@@ -34,6 +35,7 @@ var assets embed.FS
 const (
 	appVersion = "0.1.0"
 	appID      = "com.genesys.ezparking"
+	appCorp    = "Genesys"
 )
 
 func main() {
@@ -86,6 +88,11 @@ func main() {
 		}
 	}()
 
+	diagnosticsSvc := appdiagnostics.New(rt.DiagnosticsDeps(appVersion, appCorp))
+	uiapi.SetErrorSink(rt.Logs)
+	uiapi.LogBoot(rt.Logs, appVersion, appCorp)
+	defer rt.Logs.Close()
+
 	app := application.New(application.Options{
 		Name:        "ezparking",
 		Description: "Gestión integral de estacionamientos · Genesys",
@@ -103,10 +110,11 @@ func main() {
 			application.NewService(uiapi.NewConfigService(configSvc)),
 			application.NewService(uiapi.NewNotifyService(notifySvc)),
 			application.NewService(uiapi.NewMaintenanceService(maintenanceSvc, maintenanceAuto)),
+			application.NewService(uiapi.NewDiagnosticsService(diagnosticsSvc)),
 		},
 		MarshalError: uiapi.MarshalError,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
-		Flags:        map[string]any{"appVersion": appVersion, "vendor": "Genesys"},
+		Flags:        map[string]any{"appVersion": appVersion, "vendor": appCorp},
 		Logger:       rt.Logger,
 		LogLevel:     slog.LevelWarn,
 		OnShutdown:   rt.Shutdown,
@@ -128,7 +136,7 @@ func main() {
 		MinHeight:        640,
 		InitialPosition:  application.WindowCentered,
 		BackgroundColour: application.NewRGB(248, 250, 252),
-		Hidden:           true, // la muestra UIService.Ready()
+		Hidden:           true,
 		URL:              "/",
 	})
 	winRef.Set(win)

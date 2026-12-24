@@ -13,6 +13,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/4lcyon3/ezparking/internal/infra/backup"
+	"github.com/4lcyon3/ezparking/internal/infra/logging"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
 	"github.com/4lcyon3/ezparking/internal/infra/sqlite"
 )
@@ -30,6 +31,7 @@ type Runtime struct {
 	BackupDir string
 	DBPath    string
 	closeLog  func()
+	Logs      *logging.Logger
 }
 
 // Start abre la base de datos, aplica migraciones y respalda si toca.

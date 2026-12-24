@@ -4,6 +4,7 @@ import (
 	"github.com/4lcyon3/ezparking/internal/app/billing"
 	appblacklist "github.com/4lcyon3/ezparking/internal/app/blacklist"
 	appconfig "github.com/4lcyon3/ezparking/internal/app/config"
+	appdiagnostics "github.com/4lcyon3/ezparking/internal/app/diagnostics"
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmaintenance "github.com/4lcyon3/ezparking/internal/app/maintenance"
@@ -14,6 +15,7 @@ import (
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/backup"
 	"github.com/4lcyon3/ezparking/internal/infra/export"
+	"github.com/4lcyon3/ezparking/internal/infra/logging"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
 	"github.com/4lcyon3/ezparking/internal/infra/security"
 	"github.com/4lcyon3/ezparking/internal/infra/sqlite"
@@ -157,4 +159,28 @@ func (r *Runtime) MaintenanceDeps() (appmaintenance.Deps, error) {
 		Clock:    platform.SystemClock{},
 		Repo:     sqlite.NewMaintenanceRepo(r.DB),
 	}, nil
+}
+
+func (r *Runtime) DiagnosticsDeps(version, vendor string) appdiagnostics.Deps {
+	dir, err := platform.SubDir("logs")
+	if err != nil {
+		dir = ""
+	}
+	logger, err := logging.New(dir, logging.Options{})
+	if err != nil {
+		logger = nil // sin registro la aplicación sigue funcionando
+	}
+	r.Logs = logger
+	appdiagnostics.SetDirectorySource(platform.SupportDirectory{
+		URL: appdiagnostics.SupportDirectoryURL,
+	})
+	return appdiagnostics.Deps{
+		Logs:         logger,
+		Support:      platform.SupportStore{},
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Audit:        sqlite.NewAuditWriter(r.DB),
+		Clock:        platform.SystemClock{},
+		Version:      version,
+		Vendor:       vendor,
+	}
 }

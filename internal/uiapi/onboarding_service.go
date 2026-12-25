@@ -101,6 +101,7 @@ type CompleteResultDTO struct {
 	DeletedSchemes   []int64 `json:"deletedSchemes"`
 	ArchivedSchemes  []int64 `json:"archivedSchemes"`
 	FallbackArchived []int64 `json:"fallbackArchived"`
+	ArchivedTypes    []int64 `json:"archivedTypes"`
 	PINConfigured    bool    `json:"pinConfigured"`
 }
 
@@ -187,6 +188,7 @@ func (s *OnboardingService) Complete(r CompleteRequest) (CompleteResultDTO, erro
 	return CompleteResultDTO{
 		AlreadyDone: res.AlreadyDone, SchemeID: res.SchemeID, VersionID: res.VersionID,
 		DeletedSchemes: res.DeletedSchemes, ArchivedSchemes: res.ArchivedSchemes,
-		FallbackArchived: res.FallbackArchived, PINConfigured: res.PINConfigured,
+		FallbackArchived: res.FallbackArchived, ArchivedTypes: res.ArchivedTypes,
+		PINConfigured: res.PINConfigured,
 	}, nil
 }

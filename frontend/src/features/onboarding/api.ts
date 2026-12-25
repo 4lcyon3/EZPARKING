@@ -74,6 +74,7 @@ export interface CompleteResult {
   deletedSchemes: number[];
   archivedSchemes: number[];
   fallbackArchived: number[];
+  archivedTypes: number[];
   pinConfigured: boolean;
 }
 

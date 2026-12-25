@@ -276,6 +276,11 @@ export function OnboardingWizard() {
                     ? `Se retiraron ${done.deletedSchemes.length + done.archivedSchemes.length} tarifas de ejemplo.`
                     : "No había tarifas de ejemplo que retirar."}
                 </li>
+                <li>
+                  {done.archivedTypes.length > 0
+                    ? `Se archivaron ${done.archivedTypes.length} tipos de vehículo que no elegiste. Puedes restaurarlos en Configuración → Tipos de vehículo.`
+                    : "No había otros tipos de vehículo que archivar."}
+                </li>
                 <li>{done.pinConfigured ? "PIN de administrador activado." : "Sin PIN de administrador."}</li>
               </ul>
               {done.fallbackArchived.length > 0 && (

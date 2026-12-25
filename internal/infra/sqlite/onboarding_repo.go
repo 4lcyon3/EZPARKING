@@ -18,7 +18,6 @@ func NewOnboardingRepo(db *sql.DB) *OnboardingRepo { return &OnboardingRepo{db: 
 var _ ports.OnboardingRepository = (*OnboardingRepo)(nil)
 
 func (r *OnboardingRepo) MarkDone(ctx context.Context, at time.Time) error {
-
 	_ = at
 	_, err := dbtx(ctx, r.db).ExecContext(ctx,
 		"UPDATE installation_profile SET onboarding_completado = 1 WHERE id = 1")
@@ -92,4 +91,45 @@ func (r *OnboardingRepo) hasFinancialMovements(ctx context.Context) (bool, error
 		return false, err
 	}
 	return n > 0, nil
+}
+
+func (r *OnboardingRepo) ArchiveOtherTypes(ctx context.Context, keepID int64) ([]int64, error) {
+	ex := dbtx(ctx, r.db)
+
+	rows, err := ex.QueryContext(ctx,
+		"SELECT id FROM vehicle_types WHERE id <> ? AND activo = 1 ORDER BY id", keepID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, 8)
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	if len(ids) == 0 {
+		return []int64{}, nil
+	}
+	placeholders := make([]string, len(ids))
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+	_, err = ex.ExecContext(ctx,
+		"UPDATE vehicle_types SET activo = 0, archivado = 1 WHERE id IN ("+
+			strings.Join(placeholders, ",")+")", args...)
+	if err != nil {
+		return nil, mapConstraintError(err)
+	}
+	return ids, nil
 }

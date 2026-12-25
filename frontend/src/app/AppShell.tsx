@@ -11,6 +11,7 @@ import { NotificationBell } from "../features/notifications/NotificationBell";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ShortcutsHelp } from "./ShortcutsHelp";
+import { OnboardingGate } from "../features/onboarding/OnboardingGate";
 import type { Command } from "./commands";
 import { comboOf, isEditable, prettyShortcut } from "../lib/keyboard";
 import { announce } from "../lib/announce";
@@ -236,6 +237,7 @@ export function AppShell({ version, vendor }: Props) {
 
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} onOpenPalette={openPalette} />}
+      <OnboardingGate />
     </div>
   );
 }

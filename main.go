@@ -17,6 +17,7 @@ import (
 	appmaintenance "github.com/4lcyon3/ezparking/internal/app/maintenance"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
+	apponboarding "github.com/4lcyon3/ezparking/internal/app/onboarding"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
@@ -80,18 +81,21 @@ func main() {
 	maintenanceSvc := appmaintenance.New(maintenanceDeps)
 	maintenanceAuto := appmaintenance.NewAuto(maintenanceSvc, sqlite.NewMaintenanceRepo(rt.DB))
 	maintenanceAuto.Start()
-	defer func() {
+	rt.ExitBackup = func(_ context.Context) {
 		if r := maintenanceAuto.Stop(); r.Error != "" {
 			fmt.Fprintln(os.Stderr, "respaldo de cierre falló:", r.Error)
 		} else if r.Created {
 			fmt.Println("Respaldo de cierre creado:", r.Name)
 		}
-	}()
+	}
+	defer maintenanceAuto.Stop()
 
 	diagnosticsSvc := appdiagnostics.New(rt.DiagnosticsDeps(appVersion, appCorp))
 	uiapi.SetErrorSink(rt.Logs)
 	uiapi.LogBoot(rt.Logs, appVersion, appCorp)
 	defer rt.Logs.Close()
+
+	onboardingSvc := apponboarding.New(rt.OnboardingDeps())
 
 	app := application.New(application.Options{
 		Name:        "ezparking",
@@ -111,6 +115,7 @@ func main() {
 			application.NewService(uiapi.NewNotifyService(notifySvc)),
 			application.NewService(uiapi.NewMaintenanceService(maintenanceSvc, maintenanceAuto)),
 			application.NewService(uiapi.NewDiagnosticsService(diagnosticsSvc)),
+			application.NewService(uiapi.NewOnboardingService(onboardingSvc)),
 		},
 		MarshalError: uiapi.MarshalError,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},

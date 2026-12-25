@@ -10,12 +10,12 @@ import (
 	appmaintenance "github.com/4lcyon3/ezparking/internal/app/maintenance"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
+	apponboarding "github.com/4lcyon3/ezparking/internal/app/onboarding"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/backup"
 	"github.com/4lcyon3/ezparking/internal/infra/export"
-	"github.com/4lcyon3/ezparking/internal/infra/logging"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
 	"github.com/4lcyon3/ezparking/internal/infra/security"
 	"github.com/4lcyon3/ezparking/internal/infra/sqlite"
@@ -162,25 +162,32 @@ func (r *Runtime) MaintenanceDeps() (appmaintenance.Deps, error) {
 }
 
 func (r *Runtime) DiagnosticsDeps(version, vendor string) appdiagnostics.Deps {
-	dir, err := platform.SubDir("logs")
-	if err != nil {
-		dir = ""
-	}
-	logger, err := logging.New(dir, logging.Options{})
-	if err != nil {
-		logger = nil // sin registro la aplicación sigue funcionando
-	}
-	r.Logs = logger
 	appdiagnostics.SetDirectorySource(platform.SupportDirectory{
 		URL: appdiagnostics.SupportDirectoryURL,
 	})
 	return appdiagnostics.Deps{
-		Logs:         logger,
+		Logs:         r.Logs,
 		Support:      platform.SupportStore{},
 		Installation: sqlite.NewInstallationRepo(r.DB),
 		Audit:        sqlite.NewAuditWriter(r.DB),
 		Clock:        platform.SystemClock{},
 		Version:      version,
 		Vendor:       vendor,
+	}
+}
+
+func (r *Runtime) OnboardingDeps() apponboarding.Deps {
+	return apponboarding.Deps{
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Onboarding:   sqlite.NewOnboardingRepo(r.DB),
+		Profile:      sqlite.NewProfileRepo(r.DB),
+		Tariffs:      sqlite.NewTariffRepo(r.DB),
+		Types:        sqlite.NewVehicleTypeRepo(r.DB),
+		Hours:        sqlite.NewHoursRepo(r.DB),
+		Settings:     sqlite.NewSettingsRepo(r.DB),
+		Hasher:       security.PINHasher{},
+		Audit:        sqlite.NewAuditWriter(r.DB),
+		Tx:           sqlite.NewTxManager(r.DB),
+		Clock:        platform.SystemClock{},
 	}
 }

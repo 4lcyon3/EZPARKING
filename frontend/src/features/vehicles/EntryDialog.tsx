@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, toAppError, type AppError, type Catalog, type Preview, type Stay } from "./api";
 import { formatDateTime, formatMoney } from "../../lib/format";
+import { useDialog } from "../../lib/useDialog";
 import "./vehicles.css";
 import "./out-of-hours.css";
 import { Icon } from "@/components/Icon";
@@ -9,11 +10,12 @@ import { Icon } from "@/components/Icon";
 type Props = { catalog: Catalog; editing?: Stay; onClose: () => void; onSaved: () => void };
 
 const OOH_MESSAGE =
-  "Se está registrando un vehículo fuera del horario laboral de la empresa. Esto se guardará como fuera del horario laboral.";
+  "Se está registrando un vehículo fuera del horario laboral de la empresa. Se guardará como fuera del horario laboral.";
 
 export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
   const [typeId, setTypeId] = useState(editing?.vehicleTypeId ?? catalog.types[0]?.id ?? 0);
   const [plate, setPlate] = useState(editing?.plate ?? "");
+  const [plateTouched, setPlateTouched] = useState(false);
   const [description, setDescription] = useState(editing?.description ?? "");
   const [schemeId, setSchemeId] = useState(editing?.schemeId ?? 0);
   const [quantity, setQuantity] = useState(editing?.quantity ?? 1);
@@ -22,16 +24,28 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
 
-  // Confirmación de horario: capa propia con Cancelar y Confirmar.
   const [outPrompt, setOutPrompt] = useState<Preview | null>(null);
   const [ackOutOfHours, setAckOutOfHours] = useState(false);
-  const promptRef = useRef<HTMLDivElement>(null);
+
+  // Dos capas, un solo foco: el formulario cede el atrapado mientras el aviso
+  // de horario está encima, y lo recupera al cerrarse.
+  const formRef = useDialog<HTMLDivElement>({
+    active: !outPrompt,
+    onEscape: busy ? undefined : onClose,
+  });
+  const promptRef = useDialog<HTMLDivElement>({
+    active: !!outPrompt,
+    onEscape: busy ? undefined : () => setOutPrompt(null),
+    initialFocus: "panel",
+    blockShortcuts: true,
+  });
 
   const type = catalog.types.find((t) => t.id === typeId);
   const schemes = useMemo(
     () => catalog.schemes.filter((s) => s.vehicleTypeId === 0 || s.vehicleTypeId === typeId),
     [catalog.schemes, typeId],
   );
+  const scheme = schemes.find((s) => s.id === schemeId);
 
   useEffect(() => {
     if (!schemes.some((s) => s.id === schemeId)) setSchemeId(schemes[0]?.id ?? 0);
@@ -41,7 +55,6 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
     vehicleTypeId: typeId, plate, description, schemeId, quantity,
   }), [typeId, plate, description, schemeId, quantity]);
 
-  // Vista previa con rebote: evita una llamada por cada tecla.
   useEffect(() => {
     if (!schemeId) return;
     const id = setTimeout(() => {
@@ -51,6 +64,23 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
   }, [request, schemeId]);
 
   const outOfHours = !editing && !!preview?.outOfHours;
+
+  // Validación antes del viaje al backend. Son las mismas reglas que exige el
+  // dominio; comprobarlas aquí evita un ida y vuelta para saber que falta la
+  // placa. El motivo se explica junto al campo que lo causa y en el tooltip del
+  // botón: repetirlo bajo las acciones solo alargaba el diálogo sin aportar.
+  const plateMissing = !!type?.requiresPlate && plate.trim() === "";
+  const quantityInvalid = !!scheme?.allowsQuantity && (!Number.isFinite(quantity) || quantity < 1);
+  const noScheme = !schemeId;
+  const canSubmit = !noScheme && !plateMissing && !quantityInvalid;
+
+  const blockReason = noScheme
+    ? "Elige una tarifa para continuar."
+    : plateMissing
+      ? "Este tipo de vehículo requiere placa."
+      : quantityInvalid
+        ? "La cantidad contratada debe ser al menos 1."
+        : "";
 
   const doRegister = useCallback(async (allowBlacklisted: boolean) => {
     setBusy(true);
@@ -68,10 +98,11 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
   }, [request, editing, onSaved, onClose]);
 
   // El aviso no puede depender solo del preview rebotado: si esa llamada aún
-  // no llegó o falló, el vehículo se registraría sin advertencia. Se consulta
-  // el estado real en el momento de pulsar.
+  // no llegó o falló, el vehículo se registraría sin advertencia.
   async function handleSubmit() {
     if (busy || checking) return;
+    setPlateTouched(true);
+    if (!canSubmit) return;
     if (editing || ackOutOfHours) { await doRegister(false); return; }
 
     setChecking(true);
@@ -99,28 +130,8 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
     void doRegister(false);
   }
 
-  useEffect(() => {
-    if (!outPrompt) return;
-    promptRef.current?.focus();
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) { e.preventDefault(); setOutPrompt(null); }
-      if (e.key !== "Tab" || !promptRef.current) return;
-      const nodes = Array.from(
-        promptRef.current.querySelectorAll<HTMLElement>("button:not([disabled])"),
-      );
-      if (nodes.length === 0) return;
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [outPrompt, busy]);
-
   const prompt = outPrompt && (
-    <div className="ooh-scrim" role="alertdialog" aria-modal="true"
-         aria-labelledby="ooh-title"
+    <div className="ooh-scrim" role="alertdialog" aria-modal="true" aria-labelledby="ooh-title"
          onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setOutPrompt(null); }}>
       <div className="ooh-dialog" ref={promptRef} tabIndex={-1}>
         <div className="ooh-head">
@@ -131,18 +142,9 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
         <p className="ooh-lead">{OOH_MESSAGE}</p>
 
         <dl className="ooh-facts">
-          <div>
-            <dt>Día</dt>
-            <dd>{outPrompt.hoursDay || "—"}</dd>
-          </div>
-          <div>
-            <dt>Horario</dt>
-            <dd>{outPrompt.hoursWindow || "—"}</dd>
-          </div>
-          <div>
-            <dt>Hora del ingreso</dt>
-            <dd>{outPrompt.hoursAt || "—"}</dd>
-          </div>
+          <div><dt>Día</dt><dd>{outPrompt.hoursDay || "—"}</dd></div>
+          <div><dt>Horario</dt><dd>{outPrompt.hoursWindow || "—"}</dd></div>
+          <div><dt>Hora del ingreso</dt><dd>{outPrompt.hoursAt || "—"}</dd></div>
         </dl>
 
         <div className="ooh-consequence">
@@ -167,38 +169,63 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
   );
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true">
-      <div className="dialog">
-        <h2>{editing ? `Editar ${editing.ticket}` : "Nuevo ingreso"}</h2>
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="entry-title">
+      <div className="dialog" ref={formRef}>
+        <h2 id="entry-title">{editing ? `Editar ${editing.ticket}` : "Nuevo ingreso"}</h2>
 
         <label>Tipo de vehículo</label>
         <div className="chips">
           {catalog.types.map((t) => (
-            <button key={t.id} className={`chip ${t.id === typeId ? "chip-on" : ""}`} onClick={() => setTypeId(t.id)}>
+            <button key={t.id} className={`chip ${t.id === typeId ? "chip-on" : ""}`}
+                    onClick={() => setTypeId(t.id)} aria-pressed={t.id === typeId}>
               <Icon name={t.iconKey} size={22} />
               <span>{t.name}</span>
             </button>
           ))}
         </div>
 
-        <label>Placa {type?.requiresPlate ? "" : "(opcional)"}</label>
-        <input value={plate} onChange={(e) => setPlate(e.target.value.toUpperCase())}
-               placeholder={type?.requiresPlate ? "ABC-123" : "Sin placa"} autoFocus />
+        <label htmlFor="entry-plate">Placa {type?.requiresPlate ? "" : "(opcional)"}</label>
+        <input id="entry-plate" value={plate} autoFocus
+               className={plateMissing && plateTouched ? "is-invalid" : ""}
+               aria-invalid={plateMissing && plateTouched}
+               aria-describedby={plateMissing ? "entry-plate-note" : undefined}
+               onBlur={() => setPlateTouched(true)}
+               onChange={(e) => setPlate(e.target.value.toUpperCase())}
+               placeholder={type?.requiresPlate ? "ABC-123" : "Sin placa"} />
+        {plateMissing && (
+          <span id="entry-plate-note"
+                className={`field-note ${plateTouched ? "is-error" : ""}`} role="status">
+            Este tipo de vehículo requiere placa.
+          </span>
+        )}
 
-        <label>Tarifa</label>
-        <select value={schemeId} onChange={(e) => setSchemeId(Number(e.target.value))}>
+        <label htmlFor="entry-scheme">Tarifa</label>
+        <select id="entry-scheme" value={schemeId} onChange={(e) => setSchemeId(Number(e.target.value))}>
+          {schemes.length === 0 && <option value={0}>Sin tarifas para este tipo</option>}
           {schemes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
+        {noScheme && (
+          <span className="field-note is-error" role="status">
+            Este tipo no tiene tarifa activa. Créale una en el módulo Tarifas.
+          </span>
+        )}
 
-        {schemes.find((s) => s.id === schemeId)?.allowsQuantity && (
+        {scheme?.allowsQuantity && (
           <>
-            <label>Cantidad contratada</label>
-            <input type="number" min={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} />
+            <label htmlFor="entry-qty">Cantidad contratada</label>
+            <input id="entry-qty" type="number" min={1} value={quantity}
+                   className={quantityInvalid ? "is-invalid" : ""}
+                   aria-invalid={quantityInvalid}
+                   onChange={(e) => setQuantity(Number(e.target.value))} />
+            {quantityInvalid && (
+              <span className="field-note is-error" role="status">Debe ser al menos 1.</span>
+            )}
           </>
         )}
 
-        <label>Descripción (opcional)</label>
-        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Color, marca, señas" />
+        <label htmlFor="entry-desc">Descripción (opcional)</label>
+        <input id="entry-desc" value={description}
+               onChange={(e) => setDescription(e.target.value)} placeholder="Color, marca, señas" />
 
         {preview?.hasCoverage && (
           <div className="preview">
@@ -233,7 +260,8 @@ export function EntryDialog({ catalog, editing, onClose, onSaved }: Props) {
         <div className="actions">
           <button className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
           <button className="btn-primary" onClick={handleSubmit}
-                  disabled={busy || checking || !schemeId}>
+                  disabled={busy || checking || !canSubmit}
+                  title={canSubmit ? undefined : blockReason}>
             {checking ? "Comprobando…" : busy ? "Registrando…" : editing ? "Guardar cambios" : "Registrar ingreso"}
           </button>
         </div>

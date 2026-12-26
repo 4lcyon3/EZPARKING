@@ -252,3 +252,22 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+.field-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.field-note.is-error { color: #991b1b; }
+
+.dialog input.is-invalid,
+.dialog select.is-invalid {
+  border-color: var(--incident);
+  background: var(--incident-bg);
+}
+.dialog input.is-invalid:focus,
+.dialog select.is-invalid:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, .14);
+}

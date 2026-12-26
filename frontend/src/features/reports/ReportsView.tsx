@@ -17,7 +17,6 @@ export function ReportsView() {
   const [mode, setMode] = useState<RangeMode>("today");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-
   const [kind, setKind] = useState<MovementKind>("");
   const [methodId, setMethodId] = useState(0);
   const [categoryId, setCategoryId] = useState(0);
@@ -30,11 +29,15 @@ export function ReportsView() {
   const [balance, setBalance] = useState<Balance | null>(null);
   const [items, setItems] = useState<Movement[]>([]);
   const [total, setTotal] = useState(0);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [exported, setExported] = useState<ExportResult | null>(null);
+  const [folder, setFolder] = useState("");
+  const [openingFolder, setOpeningFolder] = useState(false);
+  const [openingFile, setOpeningFile] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState("");
 
   const customReady = mode !== "custom" || (fromDate !== "" && toDate !== "");
@@ -86,19 +89,28 @@ export function ReportsView() {
         setError(toAppError(e).message);
       }
     })();
+    // La carpeta de destino se lee aparte: si falla, los reportes siguen
+    // funcionando y el bloque de destino simplemente no muestra la ruta.
+    reportApi.folder().then(setFolder).catch(() => setFolder(""));
   }, []);
 
   useEffect(() => { const id = setTimeout(load, 220); return () => clearTimeout(id); }, [load]);
+
   useEffect(() => {
     if (!notice) return;
     const id = setTimeout(() => setNotice(""), 4000);
     return () => clearTimeout(id);
   }, [notice]);
 
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(id);
+  }, [copied]);
+
   // El filtro de método solo aplica a cobros; el de categoría solo a egresos.
   const methodEnabled = kind !== "EGRESO";
   const categoryEnabled = kind === "" || kind === "EGRESO";
-
   useEffect(() => { if (!methodEnabled) setMethodId(0); }, [methodEnabled]);
   useEffect(() => { if (!categoryEnabled) setCategoryId(0); }, [categoryEnabled]);
 
@@ -126,11 +138,36 @@ export function ReportsView() {
   }
 
   async function openFile() {
-    if (!exported) return;
+    if (!exported || openingFile) return;
+    setOpeningFile(true);
     try {
       await reportApi.open(exported.path);
     } catch (e) {
       setError(toAppError(e).message);
+    } finally {
+      setOpeningFile(false);
+    }
+  }
+
+  async function openFolder() {
+    if (openingFolder) return;
+    setOpeningFolder(true);
+    try {
+      await reportApi.openFolder();
+      setNotice("Carpeta de reportes abierta");
+    } catch (e) {
+      setError(toAppError(e).message);
+    } finally {
+      setOpeningFolder(false);
+    }
+  }
+
+  async function copyPath(path: string) {
+    try {
+      await navigator.clipboard.writeText(path);
+      setCopied(true);
+    } catch {
+      setNotice("No se pudo copiar. Selecciona la ruta y cópiala a mano.");
     }
   }
 
@@ -237,14 +274,45 @@ export function ReportsView() {
         </div>
       </div>
 
-      {exported && (
+      {exported ? (
         <div className="export-result">
           <span className="export-mark" aria-hidden>✓</span>
           <div className="export-meta">
             <strong>{exported.filename}</strong>
-            <span className="muted">{exported.rows} movimientos · {exported.path}</span>
+            <span className="muted">{exported.rows} movimientos</span>
+            <span className="export-path mono" title={exported.path}>{exported.path}</span>
           </div>
-          <button className="btn-primary btn-sm" onClick={openFile}>Abrir archivo</button>
+          <div className="export-result-actions">
+            <button className="btn-primary btn-sm" onClick={openFile} disabled={openingFile}>
+              {openingFile ? "Abriendo…" : "Abrir archivo"}
+            </button>
+            <button className="btn-ghost btn-sm" onClick={openFolder} disabled={openingFolder}>
+              {openingFolder ? "Abriendo…" : "Abrir carpeta"}
+            </button>
+            <button className="btn-ghost btn-sm" onClick={() => copyPath(exported.path)}>
+              {copied ? "Ruta copiada ✓" : "Copiar ruta"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="export-destination">
+          <span className="export-destination-mark" aria-hidden>📁</span>
+          <div className="export-meta">
+            <strong>Los reportes se guardan en esta carpeta</strong>
+            <span className="export-path mono" title={folder}>
+              {folder || "Carpeta de exportaciones de la aplicación"}
+            </span>
+          </div>
+          <div className="export-result-actions">
+            <button className="btn-ghost btn-sm" onClick={openFolder} disabled={openingFolder}>
+              {openingFolder ? "Abriendo…" : "Abrir carpeta"}
+            </button>
+            {folder && (
+              <button className="btn-ghost btn-sm" onClick={() => copyPath(folder)}>
+                {copied ? "Ruta copiada ✓" : "Copiar ruta"}
+              </button>
+            )}
+          </div>
         </div>
       )}
 

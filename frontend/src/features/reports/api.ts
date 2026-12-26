@@ -78,6 +78,8 @@ export const reportApi = {
   balance: (f: Filter) => ReportService.Balance(f) as Promise<Balance>,
   movements: (f: Filter) => ReportService.Movements(f) as Promise<MovementPage>,
   export: (f: Filter, format: ExportFormat) => ReportService.Export(f, format) as Promise<ExportResult>,
+  openFolder: () => ReportService.OpenExportFolder() as Promise<void>,
+  folder: () => ReportService.ExportFolder() as Promise<string>,
   open: (path: string) => ReportService.OpenExport(path) as Promise<void>,
 };
 

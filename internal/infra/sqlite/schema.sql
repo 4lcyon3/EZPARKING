@@ -55,6 +55,11 @@ CREATE TABLE notification_rules(
   umbral_minutos INTEGER CHECK(umbral_minutos IS NULL OR umbral_minutos >= 0),
   actualizado_utc TEXT NOT NULL);
 
+CREATE TABLE operator_settings(
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  name TEXT NOT NULL DEFAULT '',
+  updated_utc TEXT);
+
 CREATE TABLE payment_methods(
   id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE,
   icono_key TEXT NOT NULL DEFAULT 'cash', activo INTEGER NOT NULL DEFAULT 1, archivado INTEGER NOT NULL DEFAULT 0 CHECK(archivado IN(0,1)));

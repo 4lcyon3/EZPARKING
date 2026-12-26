@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   settingsApi, settingsErrorText, toAppError, TIMEZONES,
+  currentOperator, loadOperator, saveOperatorName, subscribeOperator,
   type Business, type HoursDay, type NotificationRule, type Overview,
 } from "./api";
 import "./settings.css";
@@ -9,15 +10,28 @@ type PanelProps = { overview: Overview; onNotice: (m: string) => void; onReload:
 
 export function BusinessPanel({ overview, onNotice, onReload }: PanelProps) {
   const [b, setB] = useState<Business>(overview.business);
+  const [operator, setOperator] = useState(currentOperator());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => { setB(overview.business); }, [overview.business]);
+  useEffect(() => {
+    loadOperator().then(setOperator);
+    return subscribeOperator(setOperator);
+  }, []);
+
+  const operatorValid = operator.trim().length >= 2 && operator.trim().length <= 40;
+  const dirty = JSON.stringify(b) !== JSON.stringify(overview.business)
+    || operator.trim() !== currentOperator();
 
   async function save() {
     setBusy(true);
+    setError("");
     try {
       await settingsApi.saveBusiness(b);
+      if (operator.trim() !== currentOperator()) {
+        await saveOperatorName(operator.trim());
+      }
       onNotice("Datos del negocio guardados");
       onReload();
     } catch (e) {
@@ -63,10 +77,10 @@ export function BusinessPanel({ overview, onNotice, onReload }: PanelProps) {
         </div>
         <div className="field">
           <label htmlFor="bz-lang">Idioma</label>
-          <select id="bz-lang" value={b.language} onChange={(e) => setB({ ...b, language: e.target.value })}>
+          <select id="bz-lang" value="es" disabled aria-describedby="bz-lang-note">
             <option value="es">Español</option>
-            <option value="en">English</option>
           </select>
+          <span id="bz-lang-note" className="cfg-field-note">Más idiomas próximamente</span>
         </div>
         <div className="field cfg-wide">
           <label htmlFor="bz-tz">Zona horaria</label>
@@ -76,6 +90,22 @@ export function BusinessPanel({ overview, onNotice, onReload }: PanelProps) {
             {TIMEZONES.map((z) => <option key={z} value={z} />)}
           </datalist>
         </div>
+      </div>
+
+      <div className="cfg-operator">
+        <div className="field">
+          <label htmlFor="bz-operator">Nombre del operador</label>
+          <input id="bz-operator" value={operator} maxLength={40}
+                 onChange={(e) => setOperator(e.target.value)}
+                 placeholder="María Quispe" aria-describedby="bz-operator-note" />
+          <span id="bz-operator-note" className="cfg-field-note">
+            Aparece en la auditoría de cada ingreso, cobro y anulación. Sin él, el registro
+            no permite saber quién hizo qué.
+          </span>
+        </div>
+        {!operatorValid && operator.trim() !== "" && (
+          <p className="cfg-warn">Debe tener entre 2 y 40 caracteres.</p>
+        )}
       </div>
 
       <div className={`cfg-currency ${overview.currencyLocked ? "is-locked" : ""}`}>
@@ -91,8 +121,9 @@ export function BusinessPanel({ overview, onNotice, onReload }: PanelProps) {
       </div>
 
       <div className="actions">
-        <button className="btn-primary" onClick={save} disabled={busy || b.name.trim() === ""}>
-          {busy ? "Guardando…" : "Guardar datos"}
+        <button className="btn-primary" onClick={save}
+                disabled={busy || b.name.trim() === "" || !operatorValid}>
+          {busy ? "Guardando…" : dirty ? "Guardar datos" : "Sin cambios"}
         </button>
       </div>
     </div>
@@ -191,7 +222,7 @@ export function SecurityPanel({ overview, onNotice, onReload }: PanelProps) {
         <div>
           <h2>Seguridad</h2>
           <p className="muted">
-            El PIN protege las anulaciones de cobro y de egreso. Se guarda cifrado, nunca en claro.
+            El PIN protege las anulaciones y la entrada a Configuración. Se guarda con hash, nunca en claro.
           </p>
         </div>
         <span className={`badge badge-${overview.pinConfigured ? "paid" : "neutral"}`}>
@@ -204,13 +235,13 @@ export function SecurityPanel({ overview, onNotice, onReload }: PanelProps) {
       <div className="cfg-form">
         <div className="field">
           <label htmlFor="sec-pin">{overview.pinConfigured ? "Nuevo PIN" : "PIN"}</label>
-          <input id="sec-pin" type="password" inputMode="numeric" maxLength={12} value={pin}
+          <input id="sec-pin" type="password" maxLength={12} value={pin}
                  autoComplete="new-password" onChange={(e) => setPin(e.target.value)}
                  placeholder="4 a 12 caracteres" />
         </div>
         <div className="field">
           <label htmlFor="sec-pin2">Confirmar PIN</label>
-          <input id="sec-pin2" type="password" inputMode="numeric" maxLength={12} value={confirm}
+          <input id="sec-pin2" type="password" maxLength={12} value={confirm}
                  autoComplete="new-password" onChange={(e) => setConfirm(e.target.value)} />
         </div>
       </div>
@@ -393,9 +424,9 @@ export function NotificationsPanel({ onNotice }: { onNotice: (m: string) => void
       </div>
 
       <p className="cfg-note muted">
-        Por ahora se guarda tu preferencia por evento. La emisión de avisos en pantalla llega con
-        el evaluador de notificaciones, que leerá estas mismas reglas. 
-        <b> En el caso de la RESTAURACIÓN debe pulsar los "Entendido" en Respaldos, para que se apliquen correctamente los cambios</b>
+        Los avisos aparecen en la campana del menú lateral.{" "}
+        <b>El resultado de una restauración se aplica al reiniciar; pulsa «Entendido» en
+        Respaldos para retirar el aviso una vez revisado.</b>
       </p>
     </div>
   );

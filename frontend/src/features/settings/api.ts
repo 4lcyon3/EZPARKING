@@ -1,7 +1,9 @@
 import { ConfigService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
 import { toAppError, type AppError } from "../../lib/errors";
+import { currentOperator, loadOperator, saveOperatorName, subscribeOperator } from "../../lib/operator";
 
 export { toAppError, type AppError };
+export { currentOperator, loadOperator, saveOperatorName, subscribeOperator };
 
 export interface Business {
   name: string; document: string; address: string; phone: string;
@@ -55,7 +57,7 @@ export interface NotificationRule {
   requiresThreshold: boolean; active: boolean; thresholdMinutes: number;
 }
 
-const OP = "admin";
+const op = () => currentOperator();
 
 export const STATE_FILTERS = [
   { value: "active", label: "Activos" },
@@ -66,23 +68,23 @@ export const STATE_FILTERS = [
 
 export const settingsApi = {
   overview: () => ConfigService.Overview() as Promise<Overview>,
-  saveBusiness: (b: Business) => ConfigService.SaveBusiness({ ...b, operator: OP }) as Promise<void>,
-  setExitMode: (mode: string) => ConfigService.SetExitMode(mode, OP) as Promise<void>,
-  setPIN: (pin: string) => ConfigService.SetPIN(pin, OP) as Promise<void>,
+  saveBusiness: (b: Business) => ConfigService.SaveBusiness({ ...b, operator: op() }) as Promise<void>,
+  setExitMode: (mode: string) => ConfigService.SetExitMode(mode, op()) as Promise<void>,
+  setPIN: (pin: string) => ConfigService.SetPIN(pin, op()) as Promise<void>,
   pinConfigured: () => ConfigService.PINConfigured() as Promise<boolean>,
   verifyPin: (pin: string) => ConfigService.VerifyPIN(pin) as Promise<void>,
   catalog: (kind: CatalogKind) => ConfigService.Catalog(kind) as Promise<Row[]>,
-  saveCatalog: (kind: CatalogKind, r: Row) => ConfigService.SaveCatalog(kind, r, OP) as Promise<void>,
+  saveCatalog: (kind: CatalogKind, r: Row) => ConfigService.SaveCatalog(kind, r, op()) as Promise<void>,
   setCatalogActive: (kind: CatalogKind, id: number, active: boolean) =>
-    ConfigService.SetCatalogActive(kind, id, active, OP) as Promise<void>,
+    ConfigService.SetCatalogActive(kind, id, active, op()) as Promise<void>,
   removalInfo: (kind: CatalogKind, id: number) => ConfigService.RemovalInfo(kind, id) as Promise<RemovalInfo>,
-  removeCatalog: (kind: CatalogKind, id: number) => ConfigService.RemoveCatalog(kind, id, OP) as Promise<RemovalInfo>,
-  restoreCatalog: (kind: CatalogKind, id: number) => ConfigService.RestoreCatalog(kind, id, OP) as Promise<void>,
+  removeCatalog: (kind: CatalogKind, id: number) => ConfigService.RemoveCatalog(kind, id, op()) as Promise<RemovalInfo>,
+  restoreCatalog: (kind: CatalogKind, id: number) => ConfigService.RestoreCatalog(kind, id, op()) as Promise<void>,
   hours: () => ConfigService.Hours() as Promise<HoursDay[]>,
-  saveHours: (days: HoursDay[]) => ConfigService.SaveHours(days, OP) as Promise<void>,
+  saveHours: (days: HoursDay[]) => ConfigService.SaveHours(days, op()) as Promise<void>,
   notifications: () => ConfigService.Notifications() as Promise<NotificationRule[]>,
   setNotification: (code: string, active: boolean, threshold: number) =>
-    ConfigService.SetNotification(code, active, threshold, OP) as Promise<void>,
+    ConfigService.SetNotification(code, active, threshold, op()) as Promise<void>,
 };
 
 export const TIMEZONES = [
@@ -105,6 +107,8 @@ export function settingsErrorText(e: AppError): string {
     case "TIMEZONE_INVALID": return "La zona horaria no es válida. Usa un identificador como America/Lima.";
     case "HOURS_INVALID": return "Revisa las horas: deben tener formato HH:MM.";
     case "NOTIFICATION_UNKNOWN": return "Ese evento de notificación no existe.";
+    case "OPERATOR_NAME_INVALID": return "El nombre del operador debe tener entre 2 y 40 caracteres.";
+    case "INVALID_PIN": return "El PIN no es correcto.";
     default: return e.message;
   }
 }

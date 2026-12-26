@@ -1,5 +1,3 @@
-// Package ingress implementa los casos de uso de entrada de vehículos.
-// Solo depende del dominio y de los puertos: ni SQLite ni Wails aparecen aquí.
 package ingress
 
 import (
@@ -65,9 +63,15 @@ type Preview struct {
 	CoverageMinutes int
 	ContractedMinor int64
 	Currency        string
-	OutOfHours      bool
-	HoursDay        string
-	HoursWindow     string
+
+	// Fuera de horario se informa AQUÍ, antes de registrar. El backend nunca
+	// bloquea el ingreso: registra y marca. La advertencia previa necesita
+	// estos tres datos para poder mostrarse; sin ellos la interfaz no tiene
+	// forma de saber que el establecimiento está cerrado.
+	OutOfHours  bool
+	HoursDay    string
+	HoursWindow string
+	HoursAt     string
 }
 
 type plan struct {
@@ -88,19 +92,12 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*stay.Stay, e
 
 	// Fuera de horario es un hecho del momento del ingreso: se persiste, no se
 	// deriva. No bloquea el registro: el negocio puede aceptar el vehículo y
-	// queda marcado en rojo para su revisión. La advertencia previa vive en la
-	// interfaz; el backend siempre permite y marca.
+	// queda marcado en rojo para su revisión.
 	incident := stay.IncidentNone
 	if s.d.Hours != nil {
-		days, err := s.d.Hours.List(ctx)
+		sched, err := s.schedule(ctx)
 		if err != nil {
 			return nil, err
-		}
-		var sched hours.Schedule
-		for _, d := range days {
-			if d.Weekday >= 0 && d.Weekday <= 6 {
-				sched[d.Weekday] = d
-			}
 		}
 		if !sched.IsOpenAt(now.In(prof.Location())) {
 			incident = stay.Incident("FUERA_HORARIO")
@@ -214,9 +211,9 @@ func (s *Service) Edit(ctx context.Context, in EditInput) (*stay.Stay, error) {
 	return &updated, nil
 }
 
-// Preview muestra al trabajador qué está vendiendo ANTES de confirmar:
-// hasta cuándo llega la cobertura, cuánto cuesta lo contratado y si el
-// instante actual cae fuera del horario laboral del establecimiento.
+// Preview muestra al trabajador qué está vendiendo ANTES de confirmar: hasta
+// cuándo llega la cobertura, cuánto cuesta lo contratado y si el instante
+// actual cae fuera del horario laboral del establecimiento.
 func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error) {
 	now := s.d.Clock.Now().UTC()
 	prof, err := s.d.Installation.Get(ctx)
@@ -231,6 +228,7 @@ func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error
 	if err != nil {
 		return Preview{}, err
 	}
+	local := now.In(prof.Location())
 	out := Preview{
 		Plate: vehicle.Normalize(in.Plate), RequiresPlate: vt.RequiresPlate,
 		SchemeName: p.scheme.Name, Unit: p.scheme.Unit, Quantity: p.quantity,
@@ -248,23 +246,16 @@ func (s *Service) Preview(ctx context.Context, in RegisterInput) (Preview, error
 		}
 		out.ContractedMinor = r.TotalMinor
 	}
+
 	if s.d.Hours != nil {
-		days, err := s.d.Hours.List(ctx)
+		sched, err := s.schedule(ctx)
 		if err != nil {
 			return Preview{}, err
 		}
-		var sched hours.Schedule
-		for _, d := range days {
-			if d.Weekday >= 0 && d.Weekday <= 6 {
-				sched[d.Weekday] = d
-			}
-		}
-		local := now.In(prof.Location())
-		if !sched.IsOpenAt(local) {
-			out.OutOfHours = true
-			out.HoursDay = hours.WeekdayNames[int(local.Weekday())]
-			out.HoursWindow = hoursWindowLabel(sched[int(local.Weekday())])
-		}
+		out.HoursDay = hours.WeekdayNames[int(local.Weekday())]
+		out.HoursWindow = hoursWindowLabel(sched[int(local.Weekday())])
+		out.HoursAt = local.Format("15:04")
+		out.OutOfHours = !sched.IsOpenAt(local)
 	}
 	return out, nil
 }
@@ -288,6 +279,22 @@ func (s *Service) Get(ctx context.Context, id int64) (*stay.Stay, error) {
 	}
 	st.Incident = stay.DeriveIncident(st, s.d.Clock.Now().UTC())
 	return st, nil
+}
+
+// schedule arma la semana completa. Un día sin fila queda con el valor cero,
+// que IsOpenAt interpreta como horario mal formado y no penaliza al vehículo.
+func (s *Service) schedule(ctx context.Context) (hours.Schedule, error) {
+	var sched hours.Schedule
+	days, err := s.d.Hours.List(ctx)
+	if err != nil {
+		return sched, err
+	}
+	for _, d := range days {
+		if d.Weekday >= 0 && d.Weekday <= 6 {
+			sched[d.Weekday] = d
+		}
+	}
+	return sched, nil
 }
 
 func (s *Service) checkVehicle(ctx context.Context, typeID int64, raw string, selfID int64) (*vehicle.Type, vehicle.Plate, error) {
@@ -341,6 +348,8 @@ func hoursWindowLabel(d hours.Day) string {
 		return "24 h"
 	case d.Closed:
 		return "Cerrado"
+	case d.OpenLocal == "" || d.CloseLocal == "":
+		return "Sin definir"
 	default:
 		return d.OpenLocal + "–" + d.CloseLocal
 	}
@@ -385,6 +394,7 @@ func stayAudit(s *stay.Stay) map[string]any {
 		"tarifa_version_id": s.TariffVersionID, "cantidad": s.QuantityContracted,
 		"cobertura_utc": s.CoverageUntil.UTC().Format(time.RFC3339),
 		"ocupacion":     string(s.Occupancy), "financiero": string(s.Financial),
+		"incidencia": string(s.Incident),
 	}
 }
 

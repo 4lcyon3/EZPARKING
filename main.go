@@ -18,6 +18,7 @@ import (
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
 	apponboarding "github.com/4lcyon3/ezparking/internal/app/onboarding"
+	appoperator "github.com/4lcyon3/ezparking/internal/app/operator"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
@@ -96,6 +97,14 @@ func main() {
 	defer rt.Logs.Close()
 
 	onboardingSvc := apponboarding.New(rt.OnboardingDeps())
+	operatorSvc := appoperator.New(rt.OperatorDeps())
+	uiapi.SetOperatorSource(func() string {
+		n, err := operatorSvc.Name(context.Background())
+		if err != nil {
+			return ""
+		}
+		return n
+	})
 
 	app := application.New(application.Options{
 		Name:        "ezparking",
@@ -116,6 +125,7 @@ func main() {
 			application.NewService(uiapi.NewMaintenanceService(maintenanceSvc, maintenanceAuto)),
 			application.NewService(uiapi.NewDiagnosticsService(diagnosticsSvc)),
 			application.NewService(uiapi.NewOnboardingService(onboardingSvc)),
+			application.NewService(uiapi.NewOperatorService(operatorSvc)),
 		},
 		MarshalError: uiapi.MarshalError,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},

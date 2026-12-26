@@ -103,6 +103,7 @@ type PreviewDTO struct {
 	OutOfHours      bool   `json:"outOfHours"`
 	HoursDay        string `json:"hoursDay"`
 	HoursWindow     string `json:"hoursWindow"`
+	HoursAt         string `json:"hoursAt"`
 }
 
 func (s *VehicleService) Catalog() (CatalogDTO, error) {
@@ -134,8 +135,8 @@ func (s *VehicleService) Preview(r RegisterRequest) (PreviewDTO, error) {
 	out := PreviewDTO{
 		Plate: string(p.Plate), RequiresPlate: p.RequiresPlate, SchemeName: p.SchemeName,
 		Unit: string(p.Unit), Quantity: p.Quantity, HasCoverage: p.HasCoverage,
-		CoverageMinutes: p.CoverageMinutes, ContractedMinor: p.ContractedMinor, Currency: string(p.Currency),
-		OutOfHours: p.OutOfHours, HoursDay: p.HoursDay, HoursWindow: p.HoursWindow,
+		CoverageMinutes: p.CoverageMinutes, ContractedMinor: p.ContractedMinor, Currency: p.Currency,
+		OutOfHours: p.OutOfHours, HoursDay: p.HoursDay, HoursWindow: p.HoursWindow, HoursAt: p.HoursAt,
 	}
 	if p.HasCoverage {
 		out.CoverageUntil = p.CoverageUntil.UTC().Format(time.RFC3339)
@@ -155,7 +156,9 @@ func (s *VehicleService) Edit(r EditRequest) (StayDTO, error) {
 	ctx := context.Background()
 	st, err := s.svc.Edit(ctx, ingress.EditInput{
 		StayID: r.StayID, VehicleTypeID: r.VehicleTypeID, Plate: r.Plate, Description: r.Description,
-		SchemeID: r.SchemeID, Quantity: r.Quantity, Operator: r.Operator, AllowBlacklisted: r.AllowBlacklisted,
+		SchemeID: r.SchemeID, Quantity: r.Quantity,
+		Operator:         resolveOperator(r.Operator),
+		AllowBlacklisted: r.AllowBlacklisted,
 	})
 	if err != nil {
 		return StayDTO{}, err
@@ -213,7 +216,9 @@ func (s *VehicleService) typeMap(ctx context.Context) (map[int64]vehicle.Type, e
 func toRegisterInput(r RegisterRequest) ingress.RegisterInput {
 	return ingress.RegisterInput{
 		VehicleTypeID: r.VehicleTypeID, Plate: r.Plate, Description: r.Description,
-		SchemeID: r.SchemeID, Quantity: r.Quantity, Operator: r.Operator, AllowBlacklisted: r.AllowBlacklisted,
+		SchemeID: r.SchemeID, Quantity: r.Quantity,
+		Operator:         resolveOperator(r.Operator),
+		AllowBlacklisted: r.AllowBlacklisted,
 	}
 }
 

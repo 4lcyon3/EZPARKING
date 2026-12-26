@@ -154,3 +154,26 @@
   .cfg-hour-day { flex: 1 1 100%; }
   .icon-picker { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
 }
+
+.cfg-field-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.cfg-operator {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-sm);
+  background: #E6EFFD;
+  border: 1px solid #B6CEF5;
+}
+.cfg-operator .field { max-width: 420px; }
+.cfg-operator .cfg-field-note { color: #334155; }
+
+.cfg-panel select:disabled {
+  opacity: .7;
+  cursor: not-allowed;
+  background: var(--neutral-bg);
+}

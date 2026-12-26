@@ -11,6 +11,7 @@ import (
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
 	apponboarding "github.com/4lcyon3/ezparking/internal/app/onboarding"
+	appoperator "github.com/4lcyon3/ezparking/internal/app/operator"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
@@ -189,5 +190,13 @@ func (r *Runtime) OnboardingDeps() apponboarding.Deps {
 		Audit:        sqlite.NewAuditWriter(r.DB),
 		Tx:           sqlite.NewTxManager(r.DB),
 		Clock:        platform.SystemClock{},
+	}
+}
+
+func (r *Runtime) OperatorDeps() appoperator.Deps {
+	return appoperator.Deps{
+		Repo:  sqlite.NewOperatorRepo(r.DB),
+		Audit: sqlite.NewAuditWriter(r.DB),
+		Clock: platform.SystemClock{},
 	}
 }

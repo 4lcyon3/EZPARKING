@@ -8,6 +8,7 @@ import { TariffGuide } from "./TariffGuide";
 import { api, type VehicleType } from "../vehicles/api";
 import "../vehicles/vehicles.css";
 import "./tariffs.css";
+import { useDialog } from "../../lib/useDialog";
 
 type Editing = { scheme: SchemeView | null } | null;
 type Deleting = { scheme: SchemeView; info: DeleteInfo | null } | null;
@@ -18,8 +19,6 @@ export function TariffsView() {
   const [currency, setCurrency] = useState("PEN");
   const [digits, setDigits] = useState(2);
 
-  // Solo las filas inactivas necesitan saber si la tarifa tiene historial:
-  // con historial se archiva (gris, reversible); sin uso se elimina (rojo, definitivo).
   const [infos, setInfos] = useState<Record<number, DeleteInfo>>({});
 
   const [query, setQuery] = useState("");
@@ -34,6 +33,11 @@ export function TariffsView() {
   const [deleting, setDeleting] = useState<Deleting>(null);
   const [guide, setGuide] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const removeRef = useDialog<HTMLDivElement>({
+    active: !!deleting,
+    onEscape: busy ? undefined : () => setDeleting(null),
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -359,7 +363,7 @@ export function TariffsView() {
 
       {deleting && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="Retirar tarifa">
-          <div className="dialog tariff-confirm">
+          <div className="dialog tariff-confirm" ref={removeRef} tabIndex={-1}>
             <header className="tariff-head">
               <h2>{dialogTitle}</h2>
               <button className="dialog-close" onClick={() => setDeleting(null)} aria-label="Cerrar">×</button>

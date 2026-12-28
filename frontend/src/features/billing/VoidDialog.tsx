@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { billingApi, type VoidPreview } from "./api";
 import { toAppError, type AppError, type Stay } from "../vehicles/api";
 import { SecretInput } from "../../components/SecretInput";
 import { formatDateTime, formatMoney } from "../../lib/format";
+import { useDialog } from "../../lib/useDialog";
 import "./void.css";
 
 type Props = {
@@ -20,11 +21,11 @@ export function VoidDialog({ stay, onClose, onChanged }: Props) {
   const [error, setError] = useState<AppError | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const panel = useRef<HTMLDivElement>(null);
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: busy ? undefined : onClose });
 
   const load = useCallback(async () => {
     try {
-      setPreview(await billingApi.voidPreview(stay.id, "operador1"));
+      setPreview(await billingApi.voidPreview(stay.id));
       setError(null);
     } catch (e) {
       setError(toAppError(e));
@@ -32,15 +33,6 @@ export function VoidDialog({ stay, onClose, onChanged }: Props) {
   }, [stay.id]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { panel.current?.focus(); }, []);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
 
   const digits = preview?.minorDigits ?? 2;
   const currency = preview?.currency ?? "PEN";
@@ -55,8 +47,7 @@ export function VoidDialog({ stay, onClose, onChanged }: Props) {
     setError(null);
     try {
       const res = await billingApi.voidCharge({
-        stayId: stay.id, reason, description: description.trim(),
-        operator: "operador1", pin: pin.trim(),
+        stayId: stay.id, reason, description: description.trim(), pin: pin.trim(),
       });
       onChanged(`Cobro anulado · ${stay.plate || stay.ticket} · ${formatMoney(res.amountMinor, res.currency, digits)}`);
       onClose();
@@ -69,7 +60,7 @@ export function VoidDialog({ stay, onClose, onChanged }: Props) {
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Anular cobro">
-      <div className="dialog void-dialog" ref={panel} tabIndex={-1}>
+      <div className="dialog void-dialog" ref={panelRef} tabIndex={-1}>
         <header className="charge-head">
           <h2>Anular cobro</h2>
           <button className="input-clear" onClick={onClose} disabled={busy} aria-label="Cerrar">×</button>

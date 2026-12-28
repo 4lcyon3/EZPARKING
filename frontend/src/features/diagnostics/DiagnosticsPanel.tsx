@@ -5,6 +5,8 @@ import {
   telHref, type Contact, type SupportPackage, type SupportReport,
 } from "./api";
 import "./diagnostics.css";
+import { manualApi } from "../manual/api";
+import { useDialog } from "../../lib/useDialog";
 
 const OP = "admin";
 const TOAST_MS = 6500;
@@ -24,8 +26,13 @@ export function DiagnosticsPanel() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [manualBusy, setManualBusy] = useState<"pdf" | "txt" | null>(null);
 
   const toastId = useRef(0);
+  const removeRef = useDialog<HTMLDivElement>({
+    active: !!removing,
+    onEscape: busyRemove ? undefined : () => setRemoving(null),
+  });
 
   const push = useCallback((lvl: "ok" | "warn" | "bad", text: string) => {
     toastId.current += 1;
@@ -112,8 +119,20 @@ export function DiagnosticsPanel() {
     }
   }
 
-  // Acceso discreto a la carpeta del registro técnico, que antes vivía en el
-  // detalle para el desarrollador. Sin él no habría forma de llegar a logs/.
+  async function downloadManual(format: "pdf" | "txt") {
+    if (manualBusy) return;
+    setManualBusy(format);
+    try {
+      const res = await manualApi.create(format);
+      push("ok", `Manual descargado: ${res.filename}`);
+      await manualApi.open(res.path);
+    } catch (e) {
+      push("bad", supportErrorText(toAppError(e)));
+    } finally {
+      setManualBusy(null);
+    }
+  }
+
   async function openLogsFolder() {
     try {
       await supportApi.openLogsFolder();
@@ -384,12 +403,28 @@ export function DiagnosticsPanel() {
           <li>La aplicación sigue funcionando: un aviso no impide cobrar ni registrar.</li>
           <li>Tus datos están protegidos por las copias de seguridad automáticas.</li>
           <li>Si algo se cerró de golpe, vuelve a abrir la aplicación y descarga el reporte enseguida.</li>
+          <li>
+            <button className="dg-link"
+                    onClick={() => window.dispatchEvent(new CustomEvent("ezparking:open-guide"))}>
+              Abrir la guía de uso
+            </button>
+          </li>
         </ul>
+        <div className="sp-actions" style={{ marginTop: "var(--s3)" }}>
+          <button className="dg-btn is-primary" onClick={() => downloadManual("pdf")}
+                  disabled={manualBusy !== null}>
+            {manualBusy === "pdf" ? "Generando…" : "Descargar el manual (PDF)"}
+          </button>
+          <button className="dg-btn" onClick={() => downloadManual("txt")}
+                  disabled={manualBusy !== null}>
+            {manualBusy === "txt" ? "Generando…" : "Versión en texto"}
+          </button>
+        </div>
       </article>
 
       {removing && (
         <div className="dg-overlay" role="dialog" aria-modal="true" aria-label="Borrar reporte">
-          <div className="dg-dialog">
+          <div className="dg-dialog" ref={removeRef} tabIndex={-1}>
             <h2>Borrar este reporte</h2>
             <p className="sp-hint">
               Se elimina el archivo <b>{removing.name}</b> de la carpeta soporte.

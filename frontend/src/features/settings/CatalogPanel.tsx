@@ -5,6 +5,7 @@ import {
 } from "./api";
 import { Icon, iconLabel } from "../../components/Icon";
 import { formatMoney } from "../../lib/format";
+import { useDialog } from "../../lib/useDialog";
 import "./settings.css";
 
 type Field = "icon" | "plate" | "description" | "money";
@@ -43,6 +44,11 @@ export function CatalogPanel({ kind, title, hint, fields, icons, currency, digit
       setLoading(false);
     }
   }, [kind]);
+
+  const removeRef = useDialog<HTMLDivElement>({
+    active: !!removing,
+    onEscape: busy ? undefined : () => setRemoving(null),
+  });
 
   useEffect(() => { load(); }, [load]);
 
@@ -333,7 +339,7 @@ export function CatalogPanel({ kind, title, hint, fields, icons, currency, digit
 
       {removing && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="Retirar registro">
-          <div className="dialog tariff-confirm">
+          <div className="dialog tariff-confirm" ref={removeRef} tabIndex={-1}>
             <header className="tariff-head">
               <h2>{removalTitle}</h2>
               <button className="dialog-close" onClick={() => setRemoving(null)} aria-label="Cerrar">×</button>
@@ -411,18 +417,14 @@ function RowDialog({ row, fields, icons, currency, digits, busy, onClose, onSave
   const [draft, setDraft] = useState<Row>(row);
   const [amount, setAmount] = useState(fromMinor(row.amountMinor, digits));
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape" && !busy) onClose(); }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: busy ? undefined : onClose });
 
   const step = digits === 0 ? "1" : digits === 3 ? "0.001" : "0.01";
   const canSave = draft.name.trim() !== "" && !busy;
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Editar registro">
-      <div className="dialog cfg-dialog">
+      <div className="dialog cfg-dialog" ref={panelRef} tabIndex={-1}>
         <header className="tariff-head">
           <h2>{draft.id === 0 ? "Nuevo registro" : "Editar registro"}</h2>
           <button className="dialog-close" onClick={onClose} disabled={busy} aria-label="Cerrar">×</button>

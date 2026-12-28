@@ -6,7 +6,8 @@ import { ChargeDialog } from "../billing/ChargeDialog";
 import { VoidDialog } from "../billing/VoidDialog";
 import { billingApi } from "../billing/api";
 import { resolveState } from "./state";
-import { elapsedSeconds, formatDateTime, formatDuration } from "../../lib/format";
+import { elapsedSeconds, formatDateTime, formatDuration } from "@/lib/format";
+import { useDialog } from "@/lib/useDialog";
 import "./vehicles.css";
 import "../billing/billing.css";
 import "../billing/void.css";
@@ -50,6 +51,11 @@ export function VehiclesView() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [, setTick] = useState(0);
+
+  const exitRef = useDialog<HTMLDivElement>({
+    active: !!exiting,
+    onEscape: busyExit ? undefined : () => setExiting(null),
+  });
 
   const loadCatalog = useCallback(async () => {
     try {
@@ -372,7 +378,7 @@ export function VehiclesView() {
 
       {exiting && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="Confirmar salida física">
-          <div className="dialog exit-dialog">
+          <div className="dialog exit-dialog" ref={exitRef} tabIndex={-1}>
             <h2>Registrar salida física</h2>
             <div className="exit-summary">
               <strong className="mono">{exiting.plate || "—"}</strong>

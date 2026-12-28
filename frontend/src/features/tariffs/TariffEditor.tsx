@@ -5,6 +5,7 @@ import {
 } from "./api";
 import { api, type VehicleType } from "../vehicles/api";
 import { formatDateTime, formatMoney } from "../../lib/format";
+import { useDialog } from "../../lib/useDialog";
 import "./tariffs.css";
 
 type Props = {
@@ -41,11 +42,7 @@ export function TariffEditor({ scheme, onClose, onSaved }: Props) {
     }).catch((e) => setError(toAppError(e)));
   }, []);
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape" && !busy) onClose(); }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: busy ? undefined : onClose });
 
   const hasBlock = useMemo(() => tiers.some((t) => t.kind === "BLOQUE"), [tiers]);
   const stayMinutes = stayHours * 60 + stayMins;
@@ -118,7 +115,8 @@ export function TariffEditor({ scheme, onClose, onSaved }: Props) {
   const step = digits === 0 ? "1" : digits === 3 ? "0.001" : "0.01";
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-label="Editor de tarifa">
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="Editor de tarifa"
+         ref={panelRef} tabIndex={-1}>
       <div className="dialog tariff-dialog">
         <header className="tariff-head">
           <h2>{scheme ? `Editar tarifa · v${scheme.versionNum}` : "Nueva tarifa"}</h2>

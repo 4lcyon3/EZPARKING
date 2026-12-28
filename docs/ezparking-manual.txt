@@ -1,0 +1,317 @@
+ezparking 1.0.0 · Manual del administrador
+Genesys · 27/12/2026 19:06
+
+
+1. QUÉ ES EZPARKING
+============================================================
+Gestión integral de un estacionamiento: ingresos, cobros, egresos y reportes.
+
+ezparking administra un único establecimiento con una única divisa. Registra la entrada de vehículos, calcula lo que corresponde cobrar según la tarifa vigente, y guarda todo el historial financiero con su auditoría.
+
+-- Qué hace --
+  - Registra ingresos con placa, tipo de vehículo y tarifa contratada.
+  - Calcula el importe con desglose por tramos y permite añadir penalidades.
+  - Registra cobros, anulaciones con motivo, salidas y retiros por fuga.
+  - Registra egresos del establecimiento y los resta del balance.
+  - Produce el balance del periodo y lo exporta en Excel, CSV y PDF.
+  - Vigila el negocio y avisa: coberturas vencidas, permanencias largas, ingresos fuera de horario, placas restringidas y estado de los respaldos.
+
+-- Qué no hace --
+  - No necesita internet. Todo queda en el equipo.
+  - No envía datos a ningún servidor.
+  - No administra varios establecimientos ni varias divisas a la vez.
+  - No emite comprobantes fiscales: los reportes son de gestión interna.
+
+  NOTA: El historial no se borra. Un cobro o un egreso solo puede anularse con motivo, y la anulación queda registrada junto al asiento original. Es lo que permite confiar en el balance.
+
+2. INSTALACIÓN
+============================================================
+Requisitos, formas de instalar y dónde quedan los datos.
+
+-- Requisitos --
+  - Windows 10 o Windows 11.
+  - Microsoft Edge WebView2 Runtime. Windows 11 lo incluye; el instalador lo incorpora si falta.
+  - Unos 60 MB de espacio libre, más el que ocupen los datos y los respaldos.
+
+No hace falta instalar nada más: la base de datos y los datos de zonas horarias van dentro del ejecutable.
+
+-- Instalador --
+  1. Ejecuta el instalador y sigue los pasos.
+  2. Windows puede mostrar un aviso de SmartScreen si el archivo no está firmado. Pulsa «Más información» y «Ejecutar de todas formas».
+  3. Al terminar, abre ezparking desde el menú Inicio.
+
+-- Versión portable --
+  1. Descomprime el ZIP donde quieras, incluso en una unidad USB.
+  2. Ejecuta ezparking.exe. No requiere instalación.
+
+  NOTA: Los datos NO van en la carpeta del programa. Mover, desinstalar o reinstalar la aplicación no borra la información del negocio.
+
+-- Dónde quedan los datos --
+
+Todo vive en la carpeta de datos de la aplicación, dentro de %APPDATA%\ezparking. El capítulo «Tus datos» detalla cada subcarpeta.
+
+3. EL PRIMER ARRANQUE
+============================================================
+El asistente configura lo que se decide una sola vez.
+
+En una instalación nueva y sin movimientos aparece un asistente de cinco pasos. No se puede operar hasta completarlo: es la barrera que impide cobrar en una divisa equivocada.
+  1. El establecimiento: nombre y, si quieres, documento fiscal, dirección y teléfono. Aparecen en reportes y comprobantes.
+  2. Región: país, zona horaria y divisa. La divisa y sus decimales se derivan del país; no se escriben a mano.
+  3. Horario: 24 horas, lunes a sábado de 08:00 a 20:00, o el que ya esté definido.
+  4. La primera tarifa: tipo de vehículo y precio por hora. Con una tarifa ya se puede registrar y cobrar.
+  5. PIN de administrador opcional, y resumen antes de guardar.
+
+-- Qué pasa con lo que no eliges --
+
+Los tipos de vehículo que no seleccionaste quedan archivados, no borrados. Se restauran en Configuración -> Tipos de vehículo cuando les crees una tarifa. Las tarifas de ejemplo se retiran.
+
+-- Por qué la divisa se bloquea --
+
+En cuanto existe el primer cobro o el primer egreso, la divisa queda fija para siempre. Si se pudiera cambiar después, el historial mezclaría importes en monedas distintas y el balance sumaría cifras que no son comparables.
+
+  NOTA: Elige la divisa con cuidado en el paso 2. Es la única decisión del asistente que no se puede corregir una vez que empiezas a operar.
+
+-- Instalaciones que ya operaban --
+
+Si la aplicación ya tenía vehículos, cobros o egresos, el asistente no aparece nunca. El sistema reconoce que el negocio está en marcha y no interrumpe el turno.
+
+4. EL TURNO DIARIO
+============================================================
+Registrar, cobrar, cerrar y buscar.
+
+-- Registrar un ingreso --
+  1. Pulsa «Nuevo ingreso» o Ctrl+N.
+  2. Elige el tipo de vehículo. Solo aparecen los que tienen tarifa activa.
+  3. Escribe la placa. En bicicletas es opcional.
+  4. Elige la tarifa. Si se contrata un periodo, la vista previa muestra hasta cuándo llega la cobertura y cuánto cuesta.
+  5. Confirma. El registro queda con su código, con la forma T-000001.
+
+  NOTA: Si el instante cae fuera del horario laboral, aparece un aviso con el día y la ventana. Puedes cancelar o confirmar: el vehículo se registra igual y queda señalado para revisión.
+
+-- Cobrar --
+  1. Busca el vehículo y pulsa «Cobrar».
+  2. Revisa el desglose: cada tramo aplicado y el tiempo de permanencia.
+  3. Añade penalidades si corresponde.
+  4. Elige el método de pago. Si no es efectivo, puedes anotar el número de operación.
+  5. Confirma. El importe se recalcula con la hora exacta del cobro.
+
+Un doble clic no registra dos pagos: cada diálogo de cobro lleva una clave única que se reutiliza en los reintentos.
+
+-- Registrar la salida --
+
+Hay dos modos, y se eligen en Configuración -> Operación:
+
+  Modo | Qué ocurre al cobrar
+  Manual: El vehículo sigue figurando dentro hasta que se confirme su salida física. Permite distinguir «ya pagó» de «ya se fue».
+  Automático: El cobro cierra también la permanencia. Más rápido, pero pierde esa distinción.
+
+-- Registrar un egreso --
+  1. Ve a Egresos y pulsa «Registrar egreso» o Ctrl+E.
+  2. Escribe el concepto, elige la categoría y el importe.
+  3. Confirma. Se registra con la hora actual y la divisa del establecimiento.
+
+-- Corregir un vehículo antes del cobro --
+
+Se puede cambiar placa, tipo, descripción y tarifa mientras no esté cobrado. La hora de ingreso es inmutable: es el dato sobre el que se calculó todo. Al cambiar la tarifa, la cobertura se recalcula desde esa misma hora.
+
+-- Buscar --
+
+Ctrl+B lleva al buscador de Vehículos. Escribe parte de la placa y combina con «Solo dentro» para ver únicamente los que no han salido. Ctrl+K abre la paleta de comandos y encuentra cualquier módulo o acción escribiendo parte de su nombre.
+
+5. TARIFAS
+============================================================
+Cómo se construye un precio y por qué no cambia el pasado.
+
+-- Bloque y tramo recurrente --
+
+Una tarifa es una lista ordenada de tramos. Hay dos clases:
+
+  Clase | Cómo cobra
+  Bloque: Un precio fijo por un tramo de tiempo. Un bloque de 60 minutos a 5 cobra 5, sean 10 o 60 minutos.
+  Recurrente: Un precio por cada unidad que empieza. Recurrente de 60 minutos a 5 suma 5 por cada hora iniciada.
+
+Se combinan. Un bloque para la primera hora y un recurrente para el resto es la tarifa más común.
+
+-- La fracción de tiempo --
+
+  Política | 1 h 10 min con unidad de 60 min
+  Iniciada completa: Se cobra como 2 horas.
+  Proporcional: Se cobra 1 hora más la fracción exacta de la segunda.
+
+  NOTA: La política de fracción solo aplica a tramos recurrentes. En un bloque el precio es fijo, así que no cambia nada.
+
+-- El último tramo debe cubrir todo --
+
+Si la tarifa se queda sin tramos antes de que termine la permanencia, no habría precio para ese tiempo. El sistema no lo permite. Termina con un tramo recurrente, que se repite indefinidamente, o con un bloque marcado «repetir».
+
+-- Límite por minutos o por hora fija --
+
+Un bloque puede terminar tras una cantidad de minutos, o a una hora fija del reloj local. La hora fija admite «día siguiente» para tarifas nocturnas: un bloque hasta las 08:00 del día siguiente cubre la noche.
+
+-- Versiones: cambiar el precio no altera el pasado --
+
+Cada ingreso congela la tarifa vigente en ese instante. Cambiar el precio publica una versión nueva: los vehículos ya registrados siguen con su versión original y los cobros pasados no se recalculan.
+
+  NOTA: Por eso una tarifa con historial se archiva en lugar de borrarse. Los reportes conservan el dato con el que se calculó cada importe.
+
+-- Retirar una tarifa o un tipo --
+  1. Si está activo, desactívalo primero con la casilla de Estado.
+  2. Si tiene vehículos dentro usándolo, registra su salida o cobro antes de retirarlo.
+  3. Si ya tiene historial, se archiva: sale de la lista pero el dato se conserva.
+  4. Si nunca se usó, se elimina definitivamente.
+
+Lo archivado puede restaurarse desde la pestaña «Archivados».
+
+6. CUANDO ALGO NO SALE COMO ESPERAS
+============================================================
+Los mensajes del sistema y qué hacer con ellos.
+
+-- «La placa ya está dentro» --
+
+Hay un vehículo con esa placa sin salida registrada. El sistema impide dos permanencias abiertas para la misma placa.
+  1. Busca la placa con «Solo dentro» activado.
+  2. Si el vehículo ya se fue, registra su salida o su cobro.
+  3. Si fue un error de tipeo, edita la placa del registro anterior.
+  4. Vuelve a registrar el ingreso.
+
+-- Un vehículo en rojo: «Fuera de horario» --
+
+Se registró fuera del horario laboral definido en Configuración -> Horarios. Es informativo: no impide cobrar ni registrar la salida. Si el horario está mal definido, corrígelo; la marca de los ingresos ya registrados se conserva.
+
+-- «Fuga» --
+
+El vehículo se retiró sin pagar y se registró el retiro por fuga. Es un aviso crítico: aparece en la campana y en el reporte del periodo. El registro queda con su hora, su placa y quien lo registró.
+
+-- Elijo un tipo y no aparece ninguna tarifa --
+
+Ese tipo no tiene tarifa activa. Ve a Tarifas y crea una para ese tipo, o una tarifa «para todos los tipos». Al volver al diálogo de ingreso, el tipo ya la ofrecerá.
+
+-- «La placa está en lista negra» --
+
+La placa está restringida y el aviso muestra el motivo registrado. Si decides aceptarlo, pulsa «Registrar de todos modos»: esa confirmación queda en la auditoría. Para quitar la restricción, retira la placa en Lista negra.
+
+-- Anulé un cobro por error --
+
+Una anulación no se puede deshacer: es un asiento contable, no un borrado. El vehículo volvió a «Pendiente - Dentro» y el tiempo sigue contando desde el ingreso original. Registra un nuevo cobro; el importe se calculará con la permanencia acumulada.
+
+  NOTA: El cobro original y su anulación quedan ambos en el historial. El balance resta la anulación, así que no se cuenta dos veces.
+
+-- La suma de la tabla no coincide con la utilidad --
+
+Casi siempre es el interruptor «Incluir anulados» en Reportes. Los anulados se muestran solo para consulta y no forman parte del balance. El archivo exportado siempre los excluye, para que cuadre.
+
+7. TUS DATOS
+============================================================
+Dónde viven, cómo se protegen y cómo se recuperan.
+
+-- La carpeta de datos --
+
+Todo queda en %APPDATA%\ezparking, en el equipo. No se envía nada a internet.
+
+  Elemento | Qué contiene
+  ezparking.db: La base con todo el historial.
+  backups: Copias de seguridad automáticas.
+  exports: Reportes exportados en Excel, CSV y PDF.
+  soporte: Reportes de soporte descargados.
+  logs: Registro técnico de fallos.
+
+-- Cuándo se respalda --
+  - Al abrir la aplicación, si la última copia es más antigua que el intervalo configurado.
+  - Cada cierto tiempo mientras está abierta: 60 minutos por defecto, configurable de 5 a 1440.
+  - Al cerrar la aplicación, si hubo movimientos.
+
+Si no hubo cambios desde la última copia, el ciclo se omite. Dejar la aplicación abierta un fin de semana no genera decenas de archivos iguales. La cantidad de copias conservadas también se configura.
+
+-- Restaurar una copia --
+
+En Configuración -> Respaldos. Es la única operación que reemplaza el historial, así que tiene varias barreras.
+  1. Elige la copia y pulsa «Restaurar».
+  2. Escribe la palabra RESTAURAR y el PIN si está configurado.
+  3. La aplicación crea antes una copia del estado actual, para poder volver atrás.
+  4. Cierra y vuelve a abrir la aplicación: la restauración se aplica al arrancar, con la base cerrada.
+
+  NOTA: Se aplica al reiniciar a propósito. Reemplazar el archivo con la base abierta es la forma más rápida de corromper el historial. El resultado, aplicado o fallido, aparece en la campana al abrir.
+
+-- Exportar reportes --
+
+El archivo incluye todos los movimientos activos del periodo elegido, sin los filtros de pantalla. Es deliberado: el archivo tiene que cuadrar con el balance del periodo. Los filtros sirven para explorar, no para recortar el archivo oficial.
+
+-- El registro técnico --
+
+Solo se registra lo inesperado: fallos no previstos y errores de la interfaz. Los rechazos que la aplicación ya explica en pantalla no se registran. Se conservan cinco archivos como máximo; el de la sesión en curso se llama latest.log.
+
+8. PEDIR SOPORTE
+============================================================
+Qué enviar para que el problema se pueda entender y corregir.
+  1. Ve a Configuración -> Ayuda y soporte.
+  2. Escribe con tus palabras qué intentabas hacer y qué ocurrió. Si puedes, indica la hora aproximada.
+  3. Descarga el reporte.
+  4. Adjúntalo al correo de soporte tal cual, sin editarlo.
+
+-- Qué contiene el reporte --
+  - Tu descripción de lo que pasó, primero.
+  - La versión exacta de la aplicación y el proveedor.
+  - La zona horaria del establecimiento.
+  - Los mensajes técnicos, de lo más reciente a lo más antiguo.
+
+  NOTA: El reporte no contiene cobros, importes ni reportes financieros. Puedes abrirlo antes de enviarlo: es un archivo de texto plano.
+
+-- Mientras esperas respuesta --
+  - La aplicación sigue funcionando: un aviso no impide cobrar ni registrar.
+  - Tus datos están protegidos por las copias automáticas.
+  - Si algo se cerró de golpe, vuelve a abrir la aplicación y descarga el reporte enseguida.
+
+Los datos de contacto vigentes están en la página de soporte, accesible desde el mismo panel. Así no hace falta actualizar la aplicación si cambian.
+
+9. ATAJOS DE TECLADO
+============================================================
+Pensados para operar sin soltar el teclado durante el turno.
+
+-- Buscar y navegar --
+
+  Teclas | Acción
+  Ctrl + K: Paleta de comandos: encuentra cualquier módulo o acción.
+  Ctrl + 1: Panel
+  Ctrl + 2: Vehículos
+  Ctrl + 3: Egresos
+  Ctrl + 4: Tarifas
+  Ctrl + 5: Lista negra
+  Ctrl + 6: Reportes
+  Ctrl + 7: Configuración
+
+-- Operación --
+
+  Teclas | Acción
+  Ctrl + N: Registrar un nuevo ingreso.
+  Ctrl + B: Buscar por placa en Vehículos.
+  Ctrl + E: Registrar un egreso.
+  Ctrl + L: Agregar placa a lista negra.
+  Ctrl + Shift + N: Abrir la bandeja de notificaciones.
+
+-- Ayuda y cierre --
+
+  Teclas | Acción
+  F1: Atajos de teclado.
+  Ctrl + F1: Guía de uso dentro de la aplicación.
+  Esc: Cerrar la capa abierta.
+  Tab / Shift + Tab: Recorrer los campos. El foco no sale del diálogo.
+
+  NOTA: Los atajos con letras no se disparan mientras escribes en un campo. Las combinaciones de edición (copiar, pegar, deshacer) funcionan siempre.
+
+10. GLOSARIO
+============================================================
+Los términos que usa la aplicación.
+
+  Término | Qué significa
+  Registro: El código de una estancia, con la forma T-000001.
+  Estancia: La permanencia de un vehículo desde su ingreso hasta su salida.
+  Cobertura: El periodo contratado al ingresar. Al superarlo, el tiempo se cobra aparte.
+  Tramo: Cada pieza de una tarifa: un bloque o un recurrente.
+  Snapshot: La copia congelada de la tarifa en el instante del ingreso.
+  Penalidad: Un importe fijo que se añade al cobro por una incidencia.
+  Anulación: Un asiento negativo que revierte un cobro o un egreso, con motivo.
+  Retiro por fuga: La salida de un vehículo sin pagar.
+  Incidencia: La marca de revisión de un registro: fuera de horario o fuga.
+  Archivar: Retirar un dato de la operación conservando su historial.
+  Utilidad: Ingresos netos menos egresos del periodo.
+  Auditoría: El registro de quién hizo qué y cuándo. No se puede editar.

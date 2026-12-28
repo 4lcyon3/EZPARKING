@@ -8,13 +8,16 @@ import { TariffsView } from "../features/tariffs/TariffsView";
 import { SettingsView } from "../features/settings/SettingsView";
 import { SettingsGate } from "../features/settings/SettingsGate";
 import { NotificationBell } from "../features/notifications/NotificationBell";
+import { HelpGuideButton } from "../features/help/HelpGuide";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ShortcutsHelp } from "./ShortcutsHelp";
+import { FocusGuard } from "./FocusGuard";
 import { OnboardingGate } from "../features/onboarding/OnboardingGate";
 import type { Command } from "./commands";
 import { comboOf, isEditable, prettyShortcut } from "../lib/keyboard";
 import { announce } from "../lib/announce";
+import { signalReady } from "../lib/ready";
 import "./app-shell.css";
 import "./ui-system.css";
 
@@ -32,8 +35,6 @@ type ViewId = (typeof NAV)[number]["id"];
 
 type Props = { version: string; vendor: string };
 
-// Las vistas escuchan estos eventos para abrir su diálogo o enfocar su buscador.
-// Si una vista aún no los escucha, el atajo igualmente navega al módulo correcto.
 function emit(name: string) {
   window.dispatchEvent(new CustomEvent(`ezparking:${name}`));
 }
@@ -151,7 +152,8 @@ export function AppShell({ version, vendor }: Props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [go, openHelp, openPalette, newEntry, newExpense, newPlate, findPlate, openTray, paletteOpen, helpOpen, menuOpen]);
-
+    // La ventana se revela en cuanto este árbol está montado y pintado.
+  useEffect(() => { signalReady(); }, []);
   return (
     <div className={`shell ${menuOpen ? "is-open" : ""}`}>
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
@@ -188,7 +190,6 @@ export function AppShell({ version, vendor }: Props) {
               <span className="shell-link-label">{n.label}</span>
             </button>
           ))}
-
           <NotificationBell onGoToVehicles={() => go("vehiculos")} onCountChange={onCounts} />
 
           <button className={`shell-link ${view === "config" ? "is-active" : ""}`}
@@ -202,6 +203,8 @@ export function AppShell({ version, vendor }: Props) {
             <span aria-hidden>⌨️</span>
             <span className="shell-link-label">Atajos</span>
           </button>
+
+          <HelpGuideButton />
         </nav>
 
         <button className="shell-hint" onClick={openPalette} aria-label="Abrir la paleta de comandos">
@@ -238,6 +241,7 @@ export function AppShell({ version, vendor }: Props) {
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} onOpenPalette={openPalette} />}
       <OnboardingGate />
+      <FocusGuard />
     </div>
   );
 }

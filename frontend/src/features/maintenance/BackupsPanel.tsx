@@ -6,6 +6,7 @@ import {
   type Backup, type RestorePlan, type Status,
 } from "./api";
 import "./backups.css";
+import { useDialog } from "../../lib/useDialog";
 
 const OP = "admin";
 const TOAST_MS = 6500;
@@ -526,11 +527,7 @@ function RestoreDialog({ backup, status, busy, onClose, onConfirm }: DialogProps
   const [pin, setPin] = useState("");
   const [localError, setLocalError] = useState("");
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape" && !busy) onClose(); }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: busy ? undefined : onClose });
 
   const word = status.confirmWord || "RESTAURAR";
   const ready = confirm.trim() === word && (!status.pinRequired || pin.trim() !== "") && !busy;
@@ -546,7 +543,7 @@ function RestoreDialog({ backup, status, busy, onClose, onConfirm }: DialogProps
 
   return (
     <div className="bk-overlay" role="dialog" aria-modal="true" aria-label="Restaurar una copia">
-      <div className="bk-dialog">
+      <div className="bk-dialog" ref={panelRef} tabIndex={-1}>
         <h2>Restaurar esta copia</h2>
 
         <div className="bk-dialog-target">

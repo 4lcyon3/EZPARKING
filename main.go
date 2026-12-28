@@ -15,6 +15,7 @@ import (
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmaintenance "github.com/4lcyon3/ezparking/internal/app/maintenance"
+	appmanual "github.com/4lcyon3/ezparking/internal/app/manual"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
 	apponboarding "github.com/4lcyon3/ezparking/internal/app/onboarding"
@@ -35,7 +36,7 @@ import (
 var assets embed.FS
 
 const (
-	appVersion = "0.1.0"
+	appVersion = "1.0.0-beta"
 	appID      = "com.genesys.ezparking"
 	appCorp    = "Genesys"
 )
@@ -105,6 +106,7 @@ func main() {
 		}
 		return n
 	})
+	manualSvc := appmanual.New(rt.ManualDeps(appVersion, appCorp))
 
 	app := application.New(application.Options{
 		Name:        "ezparking",
@@ -126,6 +128,7 @@ func main() {
 			application.NewService(uiapi.NewDiagnosticsService(diagnosticsSvc)),
 			application.NewService(uiapi.NewOnboardingService(onboardingSvc)),
 			application.NewService(uiapi.NewOperatorService(operatorSvc)),
+			application.NewService(uiapi.NewManualService(manualSvc)),
 		},
 		MarshalError: uiapi.MarshalError,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
@@ -157,9 +160,12 @@ func main() {
 	winRef.Set(win)
 
 	go func() {
-		time.Sleep(5 * time.Second)
-		if w := winRef.Get(); w != nil && !w.IsVisible() {
+		time.Sleep(12 * time.Second)
+		w := winRef.Get()
+		if w != nil && !w.IsVisible() {
+			rt.Logger.Warn("la interfaz no avisó que estaba lista; mostrando la ventana")
 			w.Show()
+			w.Focus()
 		}
 	}()
 

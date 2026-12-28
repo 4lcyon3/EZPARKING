@@ -1,6 +1,7 @@
 import { ExpenseService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
 import { toAppError, type AppError } from "../../lib/errors";
 import { toISO } from "../../lib/dates";
+import { currentOperator } from "../../lib/operator";
 
 export { toAppError, type AppError };
 
@@ -43,13 +44,13 @@ export interface CreateReq {
   categoryId: number;
   amountMinor: number;
   notes: string;
-  operator: string;
+  operator?: string;
 }
 
 export interface VoidReq {
   id: number;
   reason: string;
-  operator: string;
+  operator?: string;
   pin: string;
 }
 
@@ -57,8 +58,10 @@ export const expenseApi = {
   categories: () => ExpenseService.Categories() as Promise<Category[]>,
   pinRequired: () => ExpenseService.PINRequired() as Promise<boolean>,
   list: (r: ListReq) => ExpenseService.List(r) as Promise<Page>,
-  register: (r: CreateReq) => ExpenseService.Register(r) as Promise<Expense>,
-  void: (r: VoidReq) => ExpenseService.Void(r) as Promise<void>,
+  register: (r: CreateReq) =>
+    ExpenseService.Register({ ...r, operator: currentOperator() }) as Promise<Expense>,
+  void: (r: VoidReq) =>
+    ExpenseService.Void({ ...r, operator: currentOperator() }) as Promise<void>,
 };
 
 // toMinor pasa de la cantidad escrita por el administrador a unidades mínimas.
@@ -68,4 +71,5 @@ export function toMinor(value: string, digits: number): number {
   if (!Number.isFinite(n)) return 0;
   return Math.round(n * 10 ** digits);
 }
+
 export { toISO };

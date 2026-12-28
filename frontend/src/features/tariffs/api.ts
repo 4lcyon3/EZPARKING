@@ -1,6 +1,7 @@
 import { TariffService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
 import { toAppError, type AppError } from "../../lib/errors";
 import { formatMoney } from "../../lib/format";
+import { currentOperator } from "../../lib/operator";
 
 export { toAppError, type AppError };
 
@@ -41,7 +42,7 @@ export interface Draft {
   unit: string;
   allowsQuantity: boolean;
   tiers: Tier[];
-  operator: string;
+  operator?: string;
 }
 
 export interface SaveResult {
@@ -96,12 +97,15 @@ export const STATE_FILTERS = [
 export const tariffApi = {
   list: () => TariffService.List() as Promise<SchemeView[]>,
   get: (id: number) => TariffService.Get(id) as Promise<SchemeView>,
-  save: (d: Draft) => TariffService.Save(d) as Promise<SaveResult>,
-  setActive: (id: number, active: boolean, operator: string) =>
-    TariffService.SetActive(id, active, operator) as Promise<void>,
+  save: (d: Draft) =>
+    TariffService.Save({ ...d, operator: currentOperator() }) as Promise<SaveResult>,
+  setActive: (id: number, active: boolean, _operator?: string) =>
+    TariffService.SetActive(id, active, currentOperator()) as Promise<void>,
   deleteInfo: (id: number) => TariffService.DeleteInfo(id) as Promise<DeleteInfo>,
-  delete: (id: number, operator: string) => TariffService.Delete(id, operator) as Promise<DeleteInfo>,
-  restore: (id: number, operator: string) => TariffService.Restore(id, operator) as Promise<void>,
+  delete: (id: number, _operator?: string) =>
+    TariffService.Delete(id, currentOperator()) as Promise<DeleteInfo>,
+  restore: (id: number, _operator?: string) =>
+    TariffService.Restore(id, currentOperator()) as Promise<void>,
   preview: (tiers: Tier[], stayMinutes: number, quantity: number) =>
     TariffService.Preview({ tiers, stayMinutes, quantity }) as Promise<PreviewResult>,
 };

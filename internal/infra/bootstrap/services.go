@@ -8,6 +8,7 @@ import (
 	appexpense "github.com/4lcyon3/ezparking/internal/app/expense"
 	"github.com/4lcyon3/ezparking/internal/app/ingress"
 	appmaintenance "github.com/4lcyon3/ezparking/internal/app/maintenance"
+	appmanual "github.com/4lcyon3/ezparking/internal/app/manual"
 	appmetrics "github.com/4lcyon3/ezparking/internal/app/metrics"
 	appnotify "github.com/4lcyon3/ezparking/internal/app/notify"
 	apponboarding "github.com/4lcyon3/ezparking/internal/app/onboarding"
@@ -198,5 +199,15 @@ func (r *Runtime) OperatorDeps() appoperator.Deps {
 		Repo:  sqlite.NewOperatorRepo(r.DB),
 		Audit: sqlite.NewAuditWriter(r.DB),
 		Clock: platform.SystemClock{},
+	}
+}
+
+func (r *Runtime) ManualDeps(version, vendor string) appmanual.Deps {
+	return appmanual.Deps{
+		Sink:    platform.ExportSink{},
+		Audit:   sqlite.NewAuditWriter(r.DB),
+		Clock:   platform.SystemClock{},
+		Version: version,
+		Vendor:  vendor,
 	}
 }

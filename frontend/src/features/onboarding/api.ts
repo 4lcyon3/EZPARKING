@@ -1,5 +1,6 @@
 import { OnboardingService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
 import { toAppError, type AppError } from "../../lib/errors";
+import { currentOperator } from "../../lib/operator";
 
 export { toAppError, type AppError };
 
@@ -64,7 +65,7 @@ export interface CompleteRequest {
   priceMinor: number;
   unitMinutes: number;
   pin: string;
-  operator: string;
+  operator?: string;
 }
 
 export interface CompleteResult {
@@ -84,7 +85,8 @@ export const onboardingApi = {
   resolveCountry: (country: string) =>
     OnboardingService.ResolveCountry(country) as Promise<Suggestions>,
   vehicleTypes: () => OnboardingService.VehicleTypes() as Promise<VehicleType[]>,
-  complete: (r: CompleteRequest) => OnboardingService.Complete(r) as Promise<CompleteResult>,
+  complete: (r: CompleteRequest) =>
+    OnboardingService.Complete({ ...r, operator: currentOperator() }) as Promise<CompleteResult>,
 };
 
 export const HOURS_PRESETS = [

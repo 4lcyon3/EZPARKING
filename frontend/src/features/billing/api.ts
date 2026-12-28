@@ -1,4 +1,5 @@
 import { BillingService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
+import { currentOperator } from "../../lib/operator";
 
 export interface Penalty {
   id: number;
@@ -54,7 +55,7 @@ export interface ChargeReq {
   penaltyIds: number[];
   methodId: number;
   reference: string;
-  operator: string;
+  operator?: string;
   idempotencyKey: string;
 }
 
@@ -92,7 +93,7 @@ export interface VoidReq {
   stayId: number;
   reason: string;
   description: string;
-  operator: string;
+  operator?: string;
   pin: string;
 }
 
@@ -104,21 +105,23 @@ export interface VoidResult {
   immediate: boolean;
 }
 
+// El operador real se inyecta aquí. Las pantallas siguen pudiendo pasar un
+// valor, pero se ignora: quien manda es el nombre configurado en Negocio, para
+// que un cobro o una anulación nunca queden registrados como "admin".
 export const billingApi = {
   catalog: () => BillingService.Catalog() as Promise<BillingCatalog>,
   quote: (stayId: number) => BillingService.Quote(stayId) as Promise<Quote>,
-  charge: (r: ChargeReq) => BillingService.Charge(r) as Promise<Receipt>,
-  registerExit: (stayId: number, operator: string) =>
-    BillingService.RegisterExit(stayId, operator) as Promise<void>,
+  charge: (r: ChargeReq) =>
+    BillingService.Charge({ ...r, operator: currentOperator() }) as Promise<Receipt>,
+  registerExit: (stayId: number, _operator?: string) =>
+    BillingService.RegisterExit(stayId, currentOperator()) as Promise<void>,
   setExitMode: (mode: string) => BillingService.SetExitMode(mode) as Promise<void>,
-  voidPreview: (stayId: number, operator: string) =>
-    BillingService.VoidPreview(stayId, operator) as Promise<VoidPreview>,
-  voidCharge: (r: VoidReq) => BillingService.Void(r) as Promise<VoidResult>,
+  voidPreview: (stayId: number, _operator?: string) =>
+    BillingService.VoidPreview(stayId, currentOperator()) as Promise<VoidPreview>,
+  voidCharge: (r: VoidReq) =>
+    BillingService.Void({ ...r, operator: currentOperator() }) as Promise<VoidResult>,
   setAdminPIN: (pin: string) => BillingService.SetAdminPIN(pin) as Promise<void>,
 };
-
-// newIdempotencyKey se genera UNA vez por diálogo de cobro y se reutiliza en los
-// reintentos: es lo que impide que un doble clic registre dos pagos.
 export function newIdempotencyKey(): string {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === "function") return c.randomUUID();

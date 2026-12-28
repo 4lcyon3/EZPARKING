@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { blacklistApi, toAppError, type Entry } from "./api";
 import { formatDateTime } from "../../lib/format";
+import { useDialog } from "../../lib/useDialog";
 import "../vehicles/vehicles.css";
 import "./blacklist.css";
 
@@ -34,6 +35,11 @@ export function BlacklistView() {
       setLoading(false);
     }
   }, [showActive, search, offset]);
+
+  const removeRef = useDialog<HTMLDivElement>({
+    active: !!confirming,
+    onEscape: busy ? undefined : () => setConfirming(null),
+  });
 
   useEffect(() => { const id = setTimeout(load, 200); return () => clearTimeout(id); }, [load]);
   useEffect(() => {
@@ -210,8 +216,8 @@ export function BlacklistView() {
       )}
 
       {confirming && (
-        <div className="overlay" role="dialog" aria-modal="true">
-          <div className="dialog exit-dialog">
+        <div className="overlay" role="dialog" aria-modal="true" aria-label="Retirar de la lista negra">
+          <div className="dialog exit-dialog" ref={removeRef} tabIndex={-1}>
             <h2>Retirar de la lista negra</h2>
             <div className="exit-summary">
               <strong className="mono">{confirming.plate}</strong>
@@ -254,17 +260,12 @@ function EntryDialog({ existing, onClose, onSave, busy }: DialogProps) {
   const [reason, setReason] = useState(existing?.reason ?? "");
   const canSave = plate.trim() !== "" && reason.trim() !== "" && !busy;
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: busy ? undefined : onClose });
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true">
-      <div className="dialog">
+    <div className="overlay" role="dialog" aria-modal="true"
+         aria-label={existing ? "Editar placa" : "Agregar placa a la lista negra"}>
+      <div className="dialog" ref={panelRef} tabIndex={-1}>
         <h2>{existing ? "Editar placa" : "Agregar placa a la lista negra"}</h2>
         <div className="field">
           <label htmlFor="bl-plate">Placa</label>

@@ -1,5 +1,6 @@
 import { DiagnosticsService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
 import { toAppError, type AppError } from "../../lib/errors";
+import { currentOperator } from "../../lib/operator";
 
 export { toAppError, type AppError };
 
@@ -57,11 +58,11 @@ export const supportApi = {
   contact: () => DiagnosticsService.Contact() as Promise<Contact>,
   openSupportPage: () => DiagnosticsService.OpenSupportPage() as Promise<void>,
   packages: () => DiagnosticsService.Packages() as Promise<SupportPackage[]>,
-  createReport: (note: string, operator: string) =>
-    DiagnosticsService.CreateReport(note, operator) as Promise<SupportReport>,
+  createReport: (note: string, _operator?: string) =>
+    DiagnosticsService.CreateReport(note, currentOperator()) as Promise<SupportReport>,
   openReport: (path: string) => DiagnosticsService.OpenReport(path) as Promise<void>,
-  removeReport: (name: string, operator: string) =>
-    DiagnosticsService.RemoveReport(name, operator) as Promise<void>,
+  removeReport: (name: string, _operator?: string) =>
+    DiagnosticsService.RemoveReport(name, currentOperator()) as Promise<void>,
   openFolder: () => DiagnosticsService.OpenFolder() as Promise<void>,
   openLogsFolder: () => DiagnosticsService.OpenLogsFolder() as Promise<void>,
   overview: () => DiagnosticsService.Overview() as Promise<Overview>,

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toMinor, type Category, type Expense } from "./api";
+import { useDialog } from "../../lib/useDialog";
 
 type CreateProps = {
   categories: Category[];
@@ -16,11 +17,7 @@ export function CreateExpenseDialog({ categories, currency, digits, busy, onClos
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape" && !busy) onClose(); }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: busy ? undefined : onClose });
 
   const minor = toMinor(amount, digits);
   const step = digits === 0 ? "1" : digits === 3 ? "0.001" : "0.01";
@@ -28,7 +25,7 @@ export function CreateExpenseDialog({ categories, currency, digits, busy, onClos
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Registrar egreso">
-      <div className="dialog expense-dialog">
+      <div className="dialog expense-dialog" ref={panelRef} tabIndex={-1}>
         <h2>Registrar egreso</h2>
 
         <div className="field">
@@ -89,11 +86,7 @@ export function VoidExpenseDialog({ expense, pinRequired, currency, digits, busy
   const [reason, setReason] = useState("");
   const [pin, setPin] = useState("");
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape" && !busy) onClose(); }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: busy ? undefined : onClose });
 
   const canConfirm = reason.trim() !== "" && (!pinRequired || pin.trim() !== "") && !busy;
   const amount = (expense.amountMinor / 10 ** digits).toLocaleString(undefined, {
@@ -102,7 +95,7 @@ export function VoidExpenseDialog({ expense, pinRequired, currency, digits, busy
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Anular egreso">
-      <div className="dialog expense-dialog">
+      <div className="dialog expense-dialog" ref={panelRef} tabIndex={-1}>
         <h2>Anular egreso</h2>
 
         <div className="exit-summary">

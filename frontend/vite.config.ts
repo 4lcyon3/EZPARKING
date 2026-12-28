@@ -16,8 +16,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), wails("./bindings")],
     resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@public': path.resolve(__dirname, './public')
+      '@': path.resolve(import.meta.dirname, './src'),
+      '@public': path.resolve(import.meta.dirname, './public')
     }
   },
   };

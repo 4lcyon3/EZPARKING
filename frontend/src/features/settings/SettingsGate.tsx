@@ -1,19 +1,21 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { settingsApi, toAppError } from "./api";
 import { SecretInput } from "../../components/SecretInput";
+import { useDialog } from "../../lib/useDialog";
 import "../vehicles/vehicles.css";
 
 type Props = { children: ReactNode; onExit: () => void };
 
-// SettingsGate interpone un desbloqueo por PIN antes de mostrar Configuración.
-// Sin PIN configurado deja pasar; con PIN, exige verificar. Al salir de la
-// sección el componente se desmonta, de modo que la próxima entrada vuelve a
-// pedir el PIN (barrera por entrada, como se pidió).
 export function SettingsGate({ children, onExit }: Props) {
   const [state, setState] = useState<"loading" | "locked" | "open">("loading");
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const panelRef = useDialog<HTMLDivElement>({
+    active: state === "locked",
+    onEscape: busy ? undefined : onExit,
+  });
 
   useEffect(() => {
     let alive = true;
@@ -52,7 +54,7 @@ export function SettingsGate({ children, onExit }: Props) {
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Desbloquear Configuración">
-      <div className="dialog exit-dialog">
+      <div className="dialog exit-dialog" ref={panelRef} tabIndex={-1}>
         <h2>Configuración protegida</h2>
         <p className="muted">
           Este establecimiento tiene PIN de administrador. Introdúcelo para abrir Configuración.

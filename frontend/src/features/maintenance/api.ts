@@ -1,5 +1,6 @@
 import { MaintenanceService } from "../../../bindings/github.com/4lcyon3/ezparking/internal/uiapi";
 import { toAppError, type AppError } from "../../lib/errors";
+import { currentOperator } from "../../lib/operator";
 
 export { toAppError, type AppError };
 
@@ -57,7 +58,7 @@ export interface AutoRequest {
   intervalMinutes: number;
   keepCopies: number;
   backupOnExit: boolean;
-  operator: string;
+  operator?: string;
 }
 
 export interface RunResult {
@@ -76,15 +77,18 @@ export interface RestorePlan {
 export const maintenanceApi = {
   status: () => MaintenanceService.Status() as Promise<Status>,
   list: () => MaintenanceService.List() as Promise<Backup[]>,
-  saveAuto: (r: AutoRequest) => MaintenanceService.SaveAuto(r) as Promise<void>,
-  runNow: (operator: string) => MaintenanceService.RunNow(operator) as Promise<RunResult>,
+  saveAuto: (r: AutoRequest) =>
+    MaintenanceService.SaveAuto({ ...r, operator: currentOperator() }) as Promise<void>,
+  runNow: (_operator?: string) =>
+    MaintenanceService.RunNow(currentOperator()) as Promise<RunResult>,
   verify: (name: string) => MaintenanceService.Verify(name) as Promise<void>,
   openFolder: () => MaintenanceService.OpenFolder() as Promise<void>,
-  prepareRestore: (name: string, confirm: string, pin: string, operator: string) =>
-    MaintenanceService.PrepareRestore({ name, confirm, pin, operator }) as Promise<RestorePlan>,
-  cancelRestore: (operator: string) => MaintenanceService.CancelRestore(operator) as Promise<void>,
-  acknowledgeRestore: (operator: string) =>
-    MaintenanceService.AcknowledgeRestore(operator) as Promise<void>,
+  prepareRestore: (name: string, confirm: string, pin: string, _operator?: string) =>
+    MaintenanceService.PrepareRestore({ name, confirm, pin, operator: currentOperator() }) as Promise<RestorePlan>,
+  cancelRestore: (_operator?: string) =>
+    MaintenanceService.CancelRestore(currentOperator()) as Promise<void>,
+  acknowledgeRestore: (_operator?: string) =>
+    MaintenanceService.AcknowledgeRestore(currentOperator()) as Promise<void>,
 };
 
 export const INTERVAL_PRESETS = [

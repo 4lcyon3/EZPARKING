@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { billingApi, newIdempotencyKey, type BillingCatalog, type Quote, type Receipt } from "./api";
 import { toAppError, type AppError, type Stay } from "../vehicles/api";
 import { formatDateTime, formatDuration, formatMoney } from "../../lib/format";
+import { useDialog } from "../../lib/useDialog";
 import "./billing.css";
 import { Icon } from "@/components/Icon";
 
@@ -23,7 +24,7 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
 
   const idempotencyKey = useRef(newIdempotencyKey());
-  const panel = useRef<HTMLDivElement>(null);
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: busy ? undefined : onClose });
 
   const load = useCallback(async () => {
     try {
@@ -38,15 +39,12 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
   }, [stay.id]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { panel.current?.focus(); }, []);
 
+  // Al aparecer el comprobante, el botón que tenía el foco desaparece. Sin
+  // esto el foco caería al body y el teclado quedaría fuera del diálogo.
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+    if (receipt) panelRef.current?.focus();
+  }, [receipt, panelRef]);
 
   const digits = catalog?.minorDigits ?? 2;
   const currency = catalog?.currency ?? quote?.currency ?? "PEN";
@@ -75,7 +73,6 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
         penaltyIds: selected,
         methodId,
         reference: needsReference ? reference.trim() : "",
-        operator: "operador1",
         idempotencyKey: idempotencyKey.current,
       });
       setReceipt(rec);
@@ -91,7 +88,7 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await billingApi.registerExit(stay.id, "operador1");
+      await billingApi.registerExit(stay.id);
       onChanged(`Salida registrada · ${stay.plate || stay.ticket}`);
       onClose();
     } catch (e) {
@@ -103,7 +100,7 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Cobro de vehículo">
-      <div className="dialog charge-dialog" ref={panel} tabIndex={-1}>
+      <div className="dialog charge-dialog" ref={panelRef} tabIndex={-1}>
         {receipt ? (
           <div className="receipt">
             <span className="receipt-mark" aria-hidden>✓</span>

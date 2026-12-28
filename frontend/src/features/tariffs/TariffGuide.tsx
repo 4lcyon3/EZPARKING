@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDialog } from "../../lib/useDialog";
 import "./tariffs.css";
 
 const SECTIONS = [
@@ -16,14 +17,13 @@ export function TariffGuide({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("modelo");
   const panel = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-
+  const panelRef = useDialog<HTMLDivElement>({ onEscape: onClose });
   const index = SECTIONS.findIndex((s) => s.id === section);
 
   useEffect(() => { panel.current?.focus(); }, []);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") { onClose(); return; }
       if (e.key === "ArrowRight" || e.key === "ArrowDown") {
         e.preventDefault();
         setSection(SECTIONS[Math.min(SECTIONS.length - 1, index + 1)].id);
@@ -40,7 +40,8 @@ export function TariffGuide({ onClose }: { onClose: () => void }) {
   useEffect(() => { content.current?.scrollTo({ top: 0 }); }, [section]);
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-label="Cómo funcionan las tarifas">
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="Cómo funcionan las tarifas"
+         ref={panelRef} tabIndex={-1}>
       <div className="dialog guide-dialog" ref={panel} tabIndex={-1}>
         <header className="tariff-head">
           <div className="guide-title">

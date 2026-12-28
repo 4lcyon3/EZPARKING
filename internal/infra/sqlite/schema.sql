@@ -130,6 +130,17 @@ CREATE TABLE tariff_tiers(
   UNIQUE(version_id,orden),
   CHECK((kind='BLOQUE' AND limite_modo IS NOT NULL) OR (kind='RECURRENTE' AND unidad_minutos IS NOT NULL)));
 
+CREATE TABLE ticket_prints(
+  id INTEGER PRIMARY KEY,
+  stay_id INTEGER NOT NULL REFERENCES stays(id),
+  numero INTEGER NOT NULL CHECK(numero>0),
+  formato TEXT NOT NULL CHECK(formato IN('T58','T80','A4')),
+  motivo TEXT,
+  operador TEXT,
+  impreso_utc TEXT NOT NULL,
+  UNIQUE(stay_id,numero),
+  CHECK(numero=1 OR (motivo IS NOT NULL AND length(trim(motivo))>=4)));
+
 CREATE TABLE vehicle_types(
   id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE, icono_key TEXT NOT NULL,
   requiere_placa INTEGER NOT NULL DEFAULT 1 CHECK(requiere_placa IN(0,1)),
@@ -159,6 +170,8 @@ CREATE INDEX ix_payments_hora ON payments(hora_corte_utc);
 CREATE INDEX ix_stays_entrada ON stays(entrada_utc);
 
 CREATE INDEX ix_stays_ocupacion ON stays(ocupacion, entrada_utc);
+
+CREATE INDEX ix_ticket_prints_stay ON ticket_prints(stay_id);
 
 CREATE INDEX ix_withdrawals_hora ON withdrawals(hora_utc);
 

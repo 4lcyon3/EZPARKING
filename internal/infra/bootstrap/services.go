@@ -15,12 +15,14 @@ import (
 	appoperator "github.com/4lcyon3/ezparking/internal/app/operator"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
+	appticket "github.com/4lcyon3/ezparking/internal/app/ticket"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/backup"
 	"github.com/4lcyon3/ezparking/internal/infra/export"
 	"github.com/4lcyon3/ezparking/internal/infra/platform"
 	"github.com/4lcyon3/ezparking/internal/infra/security"
 	"github.com/4lcyon3/ezparking/internal/infra/sqlite"
+	"github.com/4lcyon3/ezparking/internal/infra/ticketpdf"
 )
 
 // Estos métodos son el único punto donde el dominio y la infraestructura se conocen.
@@ -209,5 +211,22 @@ func (r *Runtime) ManualDeps(version, vendor string) appmanual.Deps {
 		Clock:   platform.SystemClock{},
 		Version: version,
 		Vendor:  vendor,
+	}
+}
+
+func (r *Runtime) TicketDeps() appticket.Deps {
+	return appticket.Deps{
+		Stays:        sqlite.NewStayRepo(r.DB),
+		Types:        sqlite.NewVehicleTypeRepo(r.DB),
+		Payments:     sqlite.NewPaymentRepo(r.DB),
+		Methods:      sqlite.NewPaymentMethodRepo(r.DB),
+		Installation: sqlite.NewInstallationRepo(r.DB),
+		Profile:      sqlite.NewProfileRepo(r.DB),
+		Prints:       sqlite.NewTicketRepo(r.DB),
+		Renderer:     ticketpdf.Renderer{},
+		Sink:         platform.TicketSink{},
+		Audit:        sqlite.NewAuditWriter(r.DB),
+		Tx:           sqlite.NewTxManager(r.DB),
+		Clock:        platform.SystemClock{},
 	}
 }

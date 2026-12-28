@@ -1,24 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { InfoIcon, PrinterIcon } from "@/components/ActionIcons";
 import { api, toAppError, type Catalog, type Stay } from "./api";
 import { EntryDialog } from "./EntryDialog";
 import { ChargeDialog } from "../billing/ChargeDialog";
 import { VoidDialog } from "../billing/VoidDialog";
 import { billingApi } from "../billing/api";
 import { resolveState } from "./state";
+import { InfoPopover } from "./InfoPopover";
+import { PrintDialog } from "./PrintDialog";
 import { elapsedSeconds, formatDateTime, formatDuration } from "@/lib/format";
 import { useDialog } from "@/lib/useDialog";
 import "./vehicles.css";
 import "../billing/billing.css";
 import "../billing/void.css";
+import "./ticket.css";
 
 const PAGE = 25;
+
 const COLUMNS: Array<{ key: string; label: string }> = [
   { key: "tipo", label: "Vehículo" },
   { key: "placa", label: "Placa" },
   { key: "ingreso", label: "Ingreso" },
   { key: "estado", label: "Estado" },
 ];
+
 const FINANCIAL_OPTIONS = [
   { value: "", label: "Todos los estados" },
   { value: "PENDIENTE", label: "Pendiente de pago" },
@@ -26,17 +32,16 @@ const FINANCIAL_OPTIONS = [
 ];
 
 type Notice = { text: string; undo?: Stay };
+type InfoTarget = { stay: Stay; anchor: HTMLElement };
 
 export function VehiclesView() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [items, setItems] = useState<Stay[]>([]);
   const [total, setTotal] = useState(0);
-
   const [plate, setPlate] = useState("");
   const [typeId, setTypeId] = useState(0);
   const [financial, setFinancial] = useState("");
   const [onlyInside, setOnlyInside] = useState(false);
-
   const [sortBy, setSortBy] = useState("ingreso");
   const [sortDesc, setSortDesc] = useState(true);
   const [offset, setOffset] = useState(0);
@@ -45,9 +50,11 @@ export function VehiclesView() {
   const [charging, setCharging] = useState<Stay | null>(null);
   const [voiding, setVoiding] = useState<Stay | null>(null);
   const [exiting, setExiting] = useState<Stay | null>(null);
+  const [printing, setPrinting] = useState<Stay | null>(null);
+  const [info, setInfo] = useState<InfoTarget | null>(null);
+
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busyExit, setBusyExit] = useState(false);
-
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [, setTick] = useState(0);
@@ -132,7 +139,6 @@ export function VehiclesView() {
     if (message) setNotice({ text: message });
   }
 
-  // Tras cobrar ofrecemos deshacer sin salir de la tabla (decisión D24).
   function afterCharge(stay: Stay) {
     load();
     setNotice({ text: `Cobro registrado · ${stay.plate || stay.ticket}`, undo: stay });
@@ -144,11 +150,22 @@ export function VehiclesView() {
     setVoiding(stay);
   }
 
+  function openInfo(stay: Stay, el: HTMLElement) {
+    setInfo((cur) => (cur?.stay.id === stay.id ? null : { stay, anchor: el }));
+  }
+
+  function printFromInfo() {
+    if (!info) return;
+    const stay = info.stay;
+    setInfo(null);
+    setPrinting(stay);
+  }
+
   async function confirmExit() {
     if (!exiting || busyExit) return;
     setBusyExit(true);
     try {
-      await billingApi.registerExit(exiting.id, "operador1");
+      await billingApi.registerExit(exiting.id);
       setNotice({ text: `Salida registrada · ${exiting.plate || exiting.ticket}` });
       setExiting(null);
       load();
@@ -262,6 +279,7 @@ export function VehiclesView() {
                   </th>
                 );
               })}
+              <th className="th-info"><span className="vh-sr">Información</span></th>
               <th className="th-actions">Acciones</th>
             </tr>
           </thead>
@@ -271,6 +289,7 @@ export function VehiclesView() {
               const inside = s.occupancy === "DENTRO";
               const pending = s.financial === "PENDIENTE";
               const paid = s.financial === "PAGADO";
+              const infoOpen = info?.stay.id === s.id;
               return (
                 <tr key={s.id}>
                   <td>
@@ -291,8 +310,19 @@ export function VehiclesView() {
                     <span className={`badge badge-${st.tone}`}>{st.label}</span>
                     {st.secondary.length > 0 && <div className="muted">{st.secondary.join(" · ")}</div>}
                   </td>
-                  <td>
-                    <div className="row-actions">
+                  <td className="cell-info">
+                    <button
+                      className={`btn-icon ${infoOpen ? "is-on" : ""}`}
+                      onClick={(e) => openInfo(s, e.currentTarget)}
+                      aria-expanded={infoOpen}
+                      aria-label={`Información completa de ${s.plate || s.ticket}`}
+                      title="Ver información completa"
+                    >
+                      <InfoIcon size={17} />
+                    </button>
+                  </td>
+                  <td className="cell-actions">
+                    <div className="row-actions row-actions-center">
                       {inside && pending && (
                         <button className="btn-charge" onClick={() => setCharging(s)}>Cobrar</button>
                       )}
@@ -308,6 +338,11 @@ export function VehiclesView() {
                               title={pending ? "Editar placa, tipo o tarifa" : "No editable: el cobro ya fue registrado"}>
                         Editar
                       </button>
+                      <button className="btn-icon btn-print" onClick={() => setPrinting(s)}
+                              aria-label={`Imprimir ticket de ${s.plate || s.ticket}`}
+                              title="Imprimir ticket">
+                        <PrinterIcon size={17} />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -316,7 +351,7 @@ export function VehiclesView() {
 
             {items.length === 0 && !loading && (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   <div className="empty">
                     <span className="empty-mark" aria-hidden>🅿️</span>
                     <p className="empty-title">
@@ -339,7 +374,7 @@ export function VehiclesView() {
 
             {items.length === 0 && loading && (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   <div className="skeleton-rows">
                     <span className="skeleton-line w70" />
                     <span className="skeleton-line w55" />
@@ -361,6 +396,19 @@ export function VehiclesView() {
                   onClick={() => setOffset(offset + PAGE)}>Siguiente →</button>
         </div>
       </footer>
+
+      {info && (
+        <InfoPopover
+          stayId={info.stay.id}
+          anchor={info.anchor}
+          onClose={() => setInfo(null)}
+          onPrint={printFromInfo}
+        />
+      )}
+
+      {printing && (
+        <PrintDialog stayId={printing.id} onClose={() => setPrinting(null)} onPrinted={load} />
+      )}
 
       {editing && (
         <EntryDialog catalog={catalog} editing={editing.editing}

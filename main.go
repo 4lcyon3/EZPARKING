@@ -22,6 +22,7 @@ import (
 	appoperator "github.com/4lcyon3/ezparking/internal/app/operator"
 	appreport "github.com/4lcyon3/ezparking/internal/app/report"
 	apptariff "github.com/4lcyon3/ezparking/internal/app/tariff"
+	appticket "github.com/4lcyon3/ezparking/internal/app/ticket"
 	appwithdrawal "github.com/4lcyon3/ezparking/internal/app/withdrawal"
 	"github.com/4lcyon3/ezparking/internal/infra/backup"
 	"github.com/4lcyon3/ezparking/internal/infra/bootstrap"
@@ -76,6 +77,7 @@ func main() {
 	tariffSvc := apptariff.New(rt.TariffDeps())
 	configSvc := appconfig.New(rt.ConfigDeps())
 	notifySvc := appnotify.New(rt.NotifyDeps())
+	ticketSvc := appticket.New(rt.TicketDeps())
 	maintenanceDeps, err := rt.MaintenanceDeps()
 	if err != nil {
 		panic(err)
@@ -124,6 +126,7 @@ func main() {
 			application.NewService(uiapi.NewTariffService(tariffSvc)),
 			application.NewService(uiapi.NewConfigService(configSvc)),
 			application.NewService(uiapi.NewNotifyService(notifySvc)),
+			application.NewService(uiapi.NewTicketService(ticketSvc)),
 			application.NewService(uiapi.NewMaintenanceService(maintenanceSvc, maintenanceAuto)),
 			application.NewService(uiapi.NewDiagnosticsService(diagnosticsSvc)),
 			application.NewService(uiapi.NewOnboardingService(onboardingSvc)),

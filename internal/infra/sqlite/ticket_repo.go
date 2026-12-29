@@ -3,11 +3,16 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/4lcyon3/ezparking/internal/domain/ticket"
 )
 
+// TicketRepo guarda el historial de impresiones. El correlativo se calcula
+// dentro del INSERT, no en el llamador: dos clics simultáneos no pueden
+// producir el mismo número. Este registro es la única copia duradera del
+// comprobante: el PDF es efímero y se regenera desde aquí.
 type TicketRepo struct{ db *sql.DB }
 
 func NewTicketRepo(db *sql.DB) *TicketRepo { return &TicketRepo{db: db} }
@@ -41,6 +46,33 @@ func (r *TicketRepo) Insert(ctx context.Context, p *ticket.Print) error {
 	p.ID = id
 	return ex.QueryRowContext(ctx,
 		"SELECT numero FROM ticket_prints WHERE id = ?", id).Scan(&p.Number)
+}
+
+// Get recupera una impresión concreta: con sus datos se vuelve a componer el
+// mismo documento, sin necesidad de haberlo guardado.
+func (r *TicketRepo) Get(ctx context.Context, printID int64) (ticket.Print, error) {
+	var p ticket.Print
+	var formato, when string
+	var motivo, operador sql.NullString
+	err := dbtx(ctx, r.db).QueryRowContext(ctx, `
+		SELECT id, stay_id, numero, formato, motivo, operador, impreso_utc
+		FROM ticket_prints WHERE id = ?`, printID).
+		Scan(&p.ID, &p.StayID, &p.Number, &formato, &motivo, &operador, &when)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ticket.Print{}, errors.New("esa impresión ya no existe")
+	}
+	if err != nil {
+		return ticket.Print{}, err
+	}
+	at, err := parseTime(when)
+	if err != nil {
+		return ticket.Print{}, err
+	}
+	p.Format = ticket.Format(formato)
+	p.Reason = motivo.String
+	p.Operator = operador.String
+	p.PrintedAt = at
+	return p, nil
 }
 
 func (r *TicketRepo) List(ctx context.Context, stayID int64) ([]ticket.Print, error) {

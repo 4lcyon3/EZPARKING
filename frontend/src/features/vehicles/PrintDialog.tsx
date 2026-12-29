@@ -1,24 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalIcon, FolderIcon, PrinterIcon } from "@/components/ActionIcons";
+import { PrinterIcon } from "@/components/ActionIcons";
 import { useDialog } from "@/lib/useDialog";
 import { formatDateTime } from "@/lib/format";
 import { ReceiptPreview } from "./ReceiptPreview";
+import { PrinterSelect } from "./PrinterSelect";
 import {
-  ticketApi, ticketErrorText, toAppError, formatLabel,
+  ticketApi, ticketErrorText, toAppError, formatLabel, defaultPrinter,
   FORMATS, REASON_PRESETS, MIN_REASON, MAX_REASON,
-  type PaperFormat, type PrintResult, type TicketDetail,
+  type PaperFormat, type PrintResult, type Printer, type TicketDetail,
 } from "./ticketApi";
 
-type Props = { stayId: number; onClose: () => void; onPrinted: () => void };
+type Props = {
+  stayId: number;
+  onClose: () => void;
+  onPrinted: () => void;
+  onDone: (result: PrintResult) => void;
+};
 
-export function PrintDialog({ stayId, onClose, onPrinted }: Props) {
+export function PrintDialog({ stayId, onClose, onPrinted, onDone }: Props) {
   const [detail, setDetail] = useState<TicketDetail | null>(null);
+  const [printers, setPrinters] = useState<Printer[]>([]);
+  const [printer, setPrinter] = useState("");
+  const [loadingPrinters, setLoadingPrinters] = useState(true);
   const [format, setFormat] = useState<PaperFormat>("T80");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [result, setResult] = useState<PrintResult | null>(null);
 
   const panelRef = useDialog<HTMLDivElement>({
     active: true,
@@ -41,8 +49,21 @@ export function PrintDialog({ stayId, onClose, onPrinted }: Props) {
 
   useEffect(() => { load(); }, [load]);
 
-  const number = result ? result.printCount + 1 : detail?.nextNumber ?? 1;
-  const count = result ? result.printCount : detail?.printCount ?? 0;
+  useEffect(() => {
+    let alive = true;
+    ticketApi.printers()
+      .then((list) => {
+        if (!alive) return;
+        setPrinters(list);
+        setPrinter(defaultPrinter(list)?.name ?? "");
+      })
+      .catch(() => { if (alive) setPrinters([]); })
+      .finally(() => { if (alive) setLoadingPrinters(false); });
+    return () => { alive = false; };
+  }, []);
+
+  const number = detail?.nextNumber ?? 1;
+  const count = detail?.printCount ?? 0;
   const needsReason = count >= 1;
   const trimmed = reason.trim();
   const reasonValid = !needsReason || (trimmed.length >= MIN_REASON && trimmed.length <= MAX_REASON);
@@ -60,14 +81,11 @@ export function PrintDialog({ stayId, onClose, onPrinted }: Props) {
     setBusy(true);
     setError("");
     try {
-      const res = await ticketApi.print(stayId, format, trimmed);
-      setResult(res);
-      setReason("");
+      const res = await ticketApi.print(stayId, format, trimmed, printer);
       onPrinted();
-      await load();
+      onDone(res);
     } catch (e) {
       setError(ticketErrorText(toAppError(e)));
-    } finally {
       setBusy(false);
     }
   }
@@ -89,6 +107,16 @@ export function PrintDialog({ stayId, onClose, onPrinted }: Props) {
           </span>
           <button className="tk-x" onClick={onClose} disabled={busy} aria-label="Cerrar">×</button>
         </header>
+
+        <div className="tk-printerbar">
+          <PrinterSelect
+            printers={printers}
+            value={printer}
+            onChange={setPrinter}
+            disabled={busy}
+            loading={loadingPrinters}
+          />
+        </div>
 
         {error && <div className="alert alert-error"><p>{error}</p></div>}
 
@@ -174,24 +202,6 @@ export function PrintDialog({ stayId, onClose, onPrinted }: Props) {
                     ))}
                   </ul>
                 </section>
-              )}
-
-              {result && (
-                <div className="tk-done" role="status">
-                  <span aria-hidden>✓</span>
-                  <div>
-                    <strong>Impresión Nº {result.number} registrada</strong>
-                    <span className="muted mono">{result.filename}</span>
-                    <div className="tk-done-actions">
-                      <button className="btn-ghost btn-sm" onClick={() => ticketApi.openFile(result.path)}>
-                        <ExternalIcon size={14} /> Abrir de nuevo
-                      </button>
-                      <button className="btn-ghost btn-sm" onClick={() => ticketApi.openFolder()}>
-                        <FolderIcon size={14} /> Carpeta
-                      </button>
-                    </div>
-                  </div>
-                </div>
               )}
             </div>
           </div>

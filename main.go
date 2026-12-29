@@ -111,7 +111,7 @@ func main() {
 	manualSvc := appmanual.New(rt.ManualDeps(appVersion, appCorp))
 
 	app := application.New(application.Options{
-		Name:        "ezparking",
+		Name:        "EZPARKING",
 		Description: "Gestión integral de estacionamientos · Genesys",
 		Services: []application.Service{
 			application.NewService(uiapi.NewAppInfoService(appVersion)),
@@ -150,7 +150,7 @@ func main() {
 
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
-		Title:            "ezparking",
+		Title:            "EZPARKING",
 		Width:            1280,
 		Height:           800,
 		MinWidth:         1024,

@@ -6,6 +6,9 @@ export { toAppError, type AppError };
 
 export type PaperFormat = "T58" | "T80" | "A4";
 
+export interface Printer {
+  name: string; default: boolean; shared: boolean; offline: boolean;
+}
 export interface TicketBusiness {
   name: string; document: string; address: string; phone: string;
 }
@@ -31,15 +34,26 @@ export interface TicketDetail {
   reasonRequired: boolean; generatedAt: string;
 }
 export interface PrintResult {
-  path: string; filename: string; number: number; printCount: number; reason: string;
+  printId: number; filename: string; number: number; printCount: number;
+  reason: string; format: PaperFormat;
+  printer: string; sent: boolean; handoff: boolean; sendError: string;
+  printers: Printer[]; ticket: string; plate: string;
 }
+export interface SendResult { printer: string; offline: boolean }
 
+// El comprobante no se archiva: se compone, se entrega y se borra. Todo lo que
+// vuelve a abrirse se regenera desde el asiento de impresión, por eso estas
+// operaciones reciben printId y nunca una ruta de archivo.
 export const ticketApi = {
   detail: (stayId: number) => TicketService.Detail(stayId) as Promise<TicketDetail>,
-  print: (stayId: number, format: PaperFormat, reason: string) =>
-    TicketService.Print({ stayId, format, reason, operator: currentOperator() }) as Promise<PrintResult>,
-  openFile: (path: string) => TicketService.OpenFile(path) as Promise<void>,
-  openFolder: () => TicketService.OpenFolder() as Promise<void>,
+  printers: () => TicketService.Printers() as Promise<Printer[]>,
+  print: (stayId: number, format: PaperFormat, reason: string, printer: string) =>
+    TicketService.Print({
+      stayId, format, reason, printer, operator: currentOperator(),
+    }) as Promise<PrintResult>,
+  sendTo: (printId: number, printer: string) =>
+    TicketService.SendTo({ printId, printer, operator: currentOperator() }) as Promise<SendResult>,
+  openDocument: (printId: number) => TicketService.OpenDocument(printId) as Promise<void>,
 };
 
 export const FORMATS: Array<{ value: PaperFormat; label: string; hint: string; mm: number }> = [
@@ -60,6 +74,12 @@ export const MAX_REASON = 200;
 
 export function formatLabel(f: string): string {
   return FORMATS.find((x) => x.value === f)?.label ?? f;
+}
+
+// defaultPrinter espeja la regla del backend: la marcada como predeterminada,
+// o la primera. Sin impresoras, null.
+export function defaultPrinter(list: Printer[]): Printer | null {
+  return list.find((p) => p.default) ?? list[0] ?? null;
 }
 
 export function ticketErrorText(e: AppError): string {

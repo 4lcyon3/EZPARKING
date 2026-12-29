@@ -1,11 +1,14 @@
-/* ============ columna de acciones centrada ============
-   billing.css redefine .row-actions más tarde en la cascada; sin esta
-   especificidad extra el centrado perdía y los botones volvían a la derecha. */
+/* ============ columna de acciones ============
+   Todos los controles de la fila viven en UN solo grupo centrado: información
+   e impresión ya no ocupan una columna aparte. La especificidad extra gana a
+   billing.css, que redefine .row-actions más tarde en la cascada. */
 .grid thead th.th-actions { text-align: center; }
 .grid tbody td.cell-actions { text-align: center; vertical-align: middle; }
-.grid tbody td.cell-actions .row-actions { justify-content: center; align-items: center; }
-.grid thead th.th-info,
-.grid tbody td.cell-info { width: 46px; padding-left: 0; padding-right: 0; text-align: center; vertical-align: middle; }
+.grid tbody td.cell-actions .row-actions {
+  justify-content: center; align-items: center;
+  flex-wrap: wrap; row-gap: 6px;
+}
+.grid tbody td.cell-actions .row-actions > * { flex: none; align-self: center; }
 .vh-sr {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -21,6 +24,90 @@
 .btn-icon:disabled { opacity: .45; cursor: not-allowed; }
 .btn-icon.is-on { border-color: var(--brand); background: #EFF6FF; color: var(--brand-dark); }
 .btn-print:hover:not(:disabled) { border-color: var(--paid); color: #166534; background: var(--paid-bg); }
+
+/* ============ desplegable de impresora ============ */
+.ps { position: relative; min-width: 0; flex: 1; }
+
+.ps-trigger {
+  display: flex; align-items: center; gap: var(--s2); width: 100%;
+  font: inherit; text-align: left; cursor: pointer;
+  padding: 8px 11px; border-radius: var(--r-sm);
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+}
+.ps-trigger:hover:not(:disabled) { border-color: #C7D2E4; background: var(--bg); }
+.ps-trigger:disabled { cursor: not-allowed; opacity: .7; }
+.ps-trigger.is-empty { border-style: dashed; border-color: #FDE68A; background: var(--parked-bg); }
+.ps.is-open .ps-trigger {
+  border-color: var(--brand); background: #EFF6FF;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+.ps-trigger-icon { flex: none; color: var(--text-muted); display: grid; place-items: center; }
+.ps.is-open .ps-trigger-icon { color: var(--brand-dark); }
+.ps-trigger-text { display: grid; gap: 1px; min-width: 0; margin-right: auto; }
+.ps-trigger-label {
+  font-size: 9.5px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.ps-trigger-text strong {
+  font-size: 13px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ps-trigger-tags { display: flex; gap: 4px; flex: none; }
+.ps-count {
+  flex: none; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  padding: 1px 7px; border-radius: 99px;
+  background: var(--neutral-bg); border: 1px solid var(--border); color: var(--text-muted);
+}
+.ps-chevron { flex: none; font-size: 12px; color: var(--text-muted); transition: transform .16s ease; }
+.ps.is-open .ps-chevron { transform: rotate(180deg); color: var(--brand-dark); }
+
+.ps-tag {
+  font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: .05em;
+  text-transform: uppercase; padding: 1px 6px; border-radius: 99px; white-space: nowrap;
+  background: var(--neutral-bg); border: 1px solid var(--border); color: var(--text-muted);
+}
+.ps-tag.is-default { background: var(--paid-bg); border-color: #BBF7D0; color: #166534; }
+.ps-tag.is-off { background: var(--parked-bg); border-color: #FDE68A; color: #92400e; }
+.ps-tag.is-shared { background: #EFF6FF; border-color: #DBEAFE; color: var(--brand-dark); }
+.ps-tag.is-plain { background: transparent; }
+
+.ps-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 60;
+  max-height: 236px; overflow: auto; padding: 4px;
+  background: var(--surface); border: 1px solid var(--brand);
+  border-radius: var(--r-sm); box-shadow: 0 18px 40px rgba(15, 23, 42, .22);
+  animation: ps-in .13s cubic-bezier(.4, 0, .2, 1);
+  scrollbar-width: thin; scrollbar-color: #A9C3EA #EEF3FA;
+}
+.ps-menu:focus { outline: none; }
+@keyframes ps-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ps-menu::-webkit-scrollbar { width: 9px; }
+.ps-menu::-webkit-scrollbar-track { background: #EEF3FA; border-radius: 99px; }
+.ps-menu::-webkit-scrollbar-thumb { background: #A9C3EA; border-radius: 99px; border: 2px solid #EEF3FA; }
+.ps-menu::-webkit-scrollbar-thumb:hover { background: var(--brand); }
+
+.ps-option {
+  display: flex; align-items: center; gap: var(--s2);
+  padding: 8px 9px; border-radius: var(--r-sm); cursor: pointer;
+  border: 1px solid transparent;
+}
+.ps-option.is-active { background: #EFF6FF; border-color: #DBEAFE; }
+.ps-option.is-on .ps-option-text strong { color: var(--brand-dark); }
+.ps-check {
+  width: 16px; flex: none; text-align: center;
+  font-size: 12px; font-weight: 700; color: var(--brand);
+}
+.ps-option-text { display: grid; gap: 3px; min-width: 0; }
+.ps-option-text strong { font-size: 12.5px; word-break: break-word; }
+.ps-option-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.ps-menu-hint {
+  margin: 4px 0 0; padding: 6px 9px 2px; border-top: 1px solid var(--border);
+  font-size: 10.5px; color: var(--text-muted);
+}
+
+.ps-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.5; }
+.ps-note.is-warn { color: #92400e; }
 
 /* ============ cuadro flotante de información ============ */
 .ip-card {
@@ -106,9 +193,14 @@
 .ip-error { display: grid; gap: var(--s2); justify-items: start; padding: var(--s4); color: #991b1b; font-size: 13px; }
 .ip-error p { margin: 0; }
 
-/* ============ diálogo de impresión ============ */
+/* ============ diálogo de impresión ============
+   overflow visible a propósito: el desplegable se abre sobre el cuerpo y no
+   debe quedar recortado. El scroll vive en .tk-body, no en el diálogo. */
 .tk-overlay { z-index: 90; }
-.tk-dialog { width: min(920px, 100%); gap: var(--s3); }
+.tk-dialog {
+  width: min(920px, 100%); max-height: 92vh; overflow: visible;
+  display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: var(--s3);
+}
 .tk-dialog:focus { outline: none; }
 .tk-head { display: flex; align-items: center; gap: var(--s3); }
 .tk-head h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
@@ -126,11 +218,26 @@
 }
 .tk-x:hover:not(:disabled) { border-color: var(--incident); color: #991b1b; background: var(--incident-bg); }
 
-.tk-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s4); align-items: start; }
+.tk-printerbar {
+  display: flex; gap: var(--s2); align-items: flex-start;
+  padding: var(--s3); border-radius: var(--r-sm);
+  background: var(--bg); border: 1px solid var(--border);
+}
+
+.tk-body {
+  display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s4);
+  align-items: start; overflow: auto; padding-right: 2px;
+  scrollbar-width: thin; scrollbar-color: #CBD5E1 var(--neutral-bg);
+}
+.tk-body::-webkit-scrollbar { width: 10px; }
+.tk-body::-webkit-scrollbar-track { background: var(--neutral-bg); border-radius: 99px; }
+.tk-body::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; border: 2px solid var(--neutral-bg); }
+.tk-body::-webkit-scrollbar-thumb:hover { background: var(--brand); }
+
 .tk-preview-col { display: grid; gap: var(--s2); min-width: 0; }
 .tk-preview-scroll {
   display: grid; justify-items: center; padding: var(--s4);
-  max-height: 460px; overflow: auto; border-radius: var(--r-md);
+  max-height: 420px; overflow: auto; border-radius: var(--r-md);
   background: repeating-linear-gradient(135deg, #EEF2F7 0 10px, #E7EDF4 10px 20px);
   border: 1px solid var(--border);
   scrollbar-width: thin; scrollbar-color: #A9C3EA #E7EDF4;
@@ -141,7 +248,7 @@
 .tk-preview-scroll::-webkit-scrollbar-thumb:hover { background: var(--brand); }
 .tk-preview-note { margin: 0; font-size: 11.5px; color: var(--text-muted); text-align: center; }
 
-.tk-controls { display: grid; gap: var(--s3); min-width: 0; }
+.tk-controls { display: grid; gap: var(--s3); min-width: 0; align-content: start; }
 .tk-block { display: grid; gap: var(--s2); }
 .tk-block h3 {
   margin: 0; display: flex; align-items: center; gap: var(--s2);
@@ -175,6 +282,7 @@
   transition: border-color .14s ease, color .14s ease, background .14s ease;
 }
 .tk-chip:hover:not(:disabled) { border-color: var(--brand); color: var(--brand-dark); background: #F5F9FF; }
+.tk-chip.is-on { border-color: var(--brand); background: #EFF6FF; color: var(--brand-dark); font-weight: 600; }
 .tk-reason {
   font: inherit; font-size: 13px; width: 100%; resize: vertical; line-height: 1.5;
   padding: 9px 11px; color: var(--text); background: var(--bg);
@@ -201,21 +309,72 @@
   background: var(--neutral-bg); border: 1px solid var(--border); color: var(--text-muted);
 }
 
-.tk-done {
-  display: flex; gap: var(--s2); align-items: flex-start;
-  padding: var(--s3); border-radius: var(--r-sm);
-  background: var(--paid-bg); border: 1px solid #BBF7D0;
-}
-.tk-done > span { color: #166534; font-size: 16px; flex: none; }
-.tk-done > div { display: grid; gap: 3px; min-width: 0; }
-.tk-done strong { font-size: 12.5px; color: #166534; }
-.tk-done .mono { font-size: 11px; word-break: break-all; }
-.tk-done-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
-.tk-done-actions .btn-ghost { display: inline-flex; align-items: center; gap: 5px; }
-
-.tk-actions { align-items: center; }
+.tk-actions { align-items: center; margin-top: 0; }
 .tk-actions-note { margin-right: auto; font-size: 11.5px; color: var(--text-muted); max-width: 46ch; line-height: 1.45; }
 .tk-print { display: inline-flex; align-items: center; gap: 7px; }
+
+/* ============ resultado de impresión ============ */
+.pr-dialog {
+  width: min(560px, 100%); max-height: 92vh; overflow: visible;
+  display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: var(--s3);
+}
+.pr-dialog:focus { outline: none; }
+
+.pr-head { display: flex; align-items: center; gap: var(--s3); }
+.pr-head h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+.pr-head p { margin: 2px 0 0; font-size: 12.5px; }
+.pr-mark {
+  width: 44px; height: 44px; flex: none; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--paid-bg); color: #166534; border: 1px solid #BBF7D0;
+}
+.pr-mark.is-warn { background: var(--parked-bg); color: #92400e; border-color: #FDE68A; }
+
+.pr-step {
+  display: flex; gap: var(--s3); align-items: flex-start;
+  padding: var(--s3) var(--s4); border-radius: var(--r-sm);
+  background: var(--paid-bg); border: 1px solid #BBF7D0;
+}
+.pr-step.is-warn { background: var(--parked-bg); border-color: #FDE68A; }
+.pr-step > span { font-size: 16px; color: #166534; flex: none; line-height: 1.3; }
+.pr-step.is-warn > span { color: #92400e; }
+.pr-step > div { display: grid; gap: 3px; min-width: 0; }
+.pr-step strong { font-size: 13px; }
+.pr-file { font-size: 11px; word-break: break-all; }
+
+.pr-printerbar {
+  display: flex; gap: var(--s2); align-items: flex-start;
+  padding: var(--s3); border-radius: var(--r-sm);
+  background: var(--bg); border: 1px solid var(--border);
+}
+.pr-send { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 10px 14px; }
+
+.pr-scroll {
+  display: grid; gap: var(--s3); align-content: start; overflow: auto;
+  scrollbar-width: thin; scrollbar-color: #CBD5E1 var(--neutral-bg);
+}
+.pr-scroll::-webkit-scrollbar { width: 9px; }
+.pr-scroll::-webkit-scrollbar-track { background: var(--neutral-bg); border-radius: 99px; }
+.pr-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; border: 2px solid var(--neutral-bg); }
+
+.pr-note {
+  display: grid; gap: 3px; padding: var(--s3) var(--s4);
+  border-radius: var(--r-sm); border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+}
+.pr-note strong { font-size: 12.5px; }
+.pr-note p { margin: 0; font-size: 12px; line-height: 1.55; }
+.pr-note.is-warn {
+  background: var(--parked-bg); border-color: #FDE68A;
+  border-left-color: var(--parked); color: #92400e;
+}
+
+.pr-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.pr-actions .btn-ghost { display: inline-flex; align-items: center; gap: 5px; }
+
+.pr-hint { margin: 0; font-size: 11.5px; color: var(--text-muted); line-height: 1.5; }
+.pr-foot { align-items: center; margin-top: 0; }
+.pr-foot .pr-hint { margin-right: auto; max-width: 34ch; }
 
 /* ============ papel del comprobante ============ */
 .rc-paper {
@@ -253,13 +412,17 @@
 
 @media (max-width: 860px) {
   .tk-body { grid-template-columns: 1fr; }
-  .tk-preview-scroll { max-height: 320px; }
+  .tk-preview-scroll { max-height: 300px; }
   .tk-actions { flex-wrap: wrap; }
   .tk-actions-note { flex-basis: 100%; margin-right: 0; }
   .ip-card { max-height: 76vh; }
+  .pr-actions .btn-ghost { flex: 1; justify-content: center; }
+  .pr-foot { flex-wrap: wrap; }
+  .pr-foot .pr-hint { flex-basis: 100%; margin-right: 0; }
+  .ps-trigger-tags { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ip-card { animation: none !important; }
-  .btn-icon, .tk-format { transition: none; }
+  .ip-card, .ps-menu { animation: none !important; }
+  .btn-icon, .tk-format, .ps-chevron { transition: none; }
 }

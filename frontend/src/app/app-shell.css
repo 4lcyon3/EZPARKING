@@ -1,88 +1,262 @@
+/* ============================================================
+   Shell de ezparking
+   El menú es el puesto de mando del turno: oscuro, permanente y
+   con identidad de color por módulo, para que el ojo encuentre la
+   acción antes de leer el texto. El área de trabajo sigue clara.
+   ============================================================ */
+
 .shell {
-  --sidebar-w: 232px;
-  display: grid; grid-template-columns: var(--sidebar-w) 1fr;
-  height: 100%; min-width: 0;
+  --sb-w: 268px;
+  --sb-bg: #0B1220;
+  --sb-bg-2: #111C31;
+  --sb-line: #1E293B;
+  --sb-line-soft: #17233A;
+  --sb-text: #E6EDF7;
+  --sb-muted: #8FA3BF;
+  --sb-faint: #64748B;
+  --sb-field: #0F1A2E;
+
+  display: grid;
+  grid-template-columns: var(--sb-w) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--bg);
 }
 
-/* ============ barra lateral ============ */
+/* ============ menú lateral ============ */
 .shell-side {
-  background: var(--surface); border-right: 1px solid var(--border);
-  padding: var(--s4); display: flex; flex-direction: column; gap: var(--s5);
-  min-width: 0; overflow: hidden;
+  position: sticky; top: 0; align-self: start;
+  height: 100vh; display: flex; flex-direction: column; gap: var(--s3);
+  padding: var(--s4) var(--s3) var(--s3);
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(37, 99, 235, .22) 0%, transparent 60%),
+    radial-gradient(90% 50% at 100% 100%, rgba(8, 145, 178, .16) 0%, transparent 65%),
+    linear-gradient(180deg, var(--sb-bg-2) 0%, var(--sb-bg) 42%, #080F1B 100%);
+  border-right: 1px solid var(--sb-line);
+  color: var(--sb-text);
+  z-index: 60;
 }
-.shell-brand { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-.shell-logo {
-  width: 32px; height: 32px; flex: none; border-radius: var(--r-sm);
-  background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700;
+
+/* Filete de marca: separa el menú del área de trabajo con color, no con gris. */
+.shell-side::after {
+  content: ""; position: absolute; inset: 0 -1px 0 auto; width: 1px;
+  background: linear-gradient(180deg, transparent 0%, rgba(56, 189, 248, .55) 22%, rgba(37, 99, 235, .35) 62%, transparent 100%);
+  pointer-events: none;
 }
-.shell-brand strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.shell-nav { display: grid; gap: var(--s1); }
-.shell-link {
-  display: flex; gap: var(--s3); align-items: center;
-  padding: 10px var(--s3); border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--text); font: inherit;
-  text-align: left; cursor: pointer; min-width: 0;
-  transition: background .14s ease, color .14s ease;
+.shell-side .shell-brand { display: flex; align-items: center; gap: var(--s3); padding: 2px var(--s2) 0; }
+.shell-side .shell-logo {
+  width: 38px; height: 38px; flex: none; border-radius: 11px;
+  display: grid; place-items: center;
+  font-size: 20px; font-weight: 800; color: #04121F; letter-spacing: -.03em;
+  background: linear-gradient(150deg, #7DD3FC 0%, #38BDF8 42%, #2563EB 100%);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, .45), inset 0 1px 0 rgba(255, 255, 255, .5);
 }
-.shell-link:hover { background: var(--neutral-bg); }
-.shell-link.is-active { background: var(--neutral-bg); color: var(--brand-dark); font-weight: 600; }
-.shell-link span[aria-hidden] { flex: none; font-size: 16px; }
-.shell-link-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell-side .shell-brand-text { display: grid; gap: 1px; min-width: 0; }
+.shell-side .shell-brand-text strong {
+  font-size: 16.5px; letter-spacing: -.02em; line-height: 1.15; color: #F8FAFC;
+}
+.shell-side .shell-brand-text span {
+  font-size: 9.5px; font-weight: 700; letter-spacing: .16em;
+  text-transform: uppercase; color: #7DD3FC;
+}
 
-.shell-foot { margin-top: auto; margin-bottom: 0; color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+/* ============ disparador de la paleta ============ */
+.sb-command {
+  display: flex; align-items: center; gap: var(--s2); width: 100%;
+  font: inherit; text-align: left; cursor: pointer;
+  padding: 9px 11px; border-radius: 10px;
+  border: 1px solid var(--sb-line); background: var(--sb-field); color: var(--sb-muted);
+  transition: border-color .16s ease, background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.sb-command:hover {
+  border-color: #2F4A73; background: #132241; color: var(--sb-text);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+}
+.sb-command svg { width: 15px; height: 15px; flex: none; color: #7DD3FC; }
+.sb-command-text { margin-right: auto; font-size: 12.5px; }
+.sb-command kbd {
+  font: inherit; font-size: 10px; font-weight: 700; line-height: 1.5;
+  padding: 1px 6px; border-radius: 5px;
+  background: #1B2B49; border: 1px solid #2F4A73; color: #B6C8E2;
+}
+.sb-command:focus-visible { outline: 2px solid #38BDF8; outline-offset: 2px; }
 
-/* ============ contenido ============ */
-.shell-main { padding: var(--s5); overflow: auto; min-width: 0; }
-.shell-topbar { display: none; }
+/* ============ navegación ============ */
+.shell-nav {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; gap: var(--s3);
+  padding: var(--s2) 2px var(--s2) 0; margin-right: -2px;
+  scrollbar-width: thin; scrollbar-color: #2A3F63 transparent;
+}
+.shell-nav::-webkit-scrollbar { width: 8px; }
+.shell-nav::-webkit-scrollbar-track { background: transparent; }
+.shell-nav::-webkit-scrollbar-thumb {
+  background: #24395C; border-radius: 99px; border: 2px solid transparent; background-clip: padding-box;
+}
+.shell-nav::-webkit-scrollbar-thumb:hover { background: #3B5B8C; background-clip: padding-box; }
+
+.sb-group { display: grid; gap: 3px; }
+.sb-group-title {
+  margin: 0; padding: 0 var(--s2) 5px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: .15em;
+  text-transform: uppercase; color: var(--sb-faint);
+  display: flex; align-items: center; gap: var(--s2);
+}
+.sb-group-title::after {
+  content: ""; flex: 1; height: 1px;
+  background: linear-gradient(90deg, var(--sb-line-soft) 0%, transparent 100%);
+}
+
+/* Cada módulo lleva su propio acento: el color identifica la función
+   antes de que se lea la etiqueta. */
+.shell-side .shell-link {
+  --sb-accent: #94A3B8;
+  --sb-tint: rgba(148, 163, 184, .14);
+  position: relative;
+  display: flex; align-items: center; gap: var(--s3); width: 100%;
+  font: inherit; text-align: left; cursor: pointer;
+  padding: 8px 10px; border-radius: 10px;
+  border: 1px solid transparent; background: transparent; color: var(--sb-muted);
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.shell-side .shell-link:hover {
+  background: rgba(148, 163, 184, .09); color: var(--sb-text); transform: translateX(2px);
+}
+.shell-side .shell-link::before {
+  content: ""; position: absolute; left: 0; top: 50%; translate: 0 -50%;
+  width: 3px; height: 0; border-radius: 0 3px 3px 0;
+  background: var(--sb-accent); transition: height .18s cubic-bezier(.4, 0, .2, 1);
+}
+.shell-side .shell-link.is-active {
+  background: var(--sb-tint); border-color: color-mix(in srgb, var(--sb-accent) 34%, transparent);
+  color: #F8FAFC; font-weight: 600; transform: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.shell-side .shell-link.is-active::before { height: 62%; }
+.shell-side .shell-link:focus-visible { outline: 2px solid #38BDF8; outline-offset: 2px; }
+
+/* El glifo vive en una ficha teñida con el acento del módulo. Se aplica
+   también a la campana y a la guía, que traen su propio marcado. */
+.shell-side .shell-link > span[aria-hidden]:first-child,
+.shell-side .shell-link > svg:first-child {
+  width: 28px; height: 28px; flex: none; border-radius: 8px;
+  display: grid; place-items: center; font-size: 15px; line-height: 1;
+  background: var(--sb-tint);
+  border: 1px solid color-mix(in srgb, var(--sb-accent) 26%, transparent);
+  color: var(--sb-accent);
+  transition: background .15s ease, box-shadow .15s ease;
+}
+.shell-side .shell-link.is-active > span[aria-hidden]:first-child,
+.shell-side .shell-link.is-active > svg:first-child {
+  background: color-mix(in srgb, var(--sb-accent) 24%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-accent) 12%, transparent);
+}
+.shell-side .shell-link-label {
+  margin-right: auto; font-size: 13.5px; letter-spacing: -.005em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sb-key {
+  flex: none; font-size: 9.5px; font-weight: 700; letter-spacing: .04em;
+  padding: 2px 6px; border-radius: 5px;
+  background: rgba(148, 163, 184, .1); border: 1px solid var(--sb-line);
+  color: var(--sb-faint); opacity: 0; transition: opacity .15s ease;
+}
+.shell-side .shell-link:hover .sb-key,
+.shell-side .shell-link.is-active .sb-key { opacity: 1; }
+.shell-side .shell-link.is-active .sb-key {
+  background: color-mix(in srgb, var(--sb-accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--sb-accent) 30%, transparent);
+  color: #E6EDF7;
+}
+
+/* La campana trae sus propios colores de aviso: se adaptan al fondo oscuro
+   con especificidad suficiente para ganar sin importar el orden de carga. */
+.shell-side .shell-link.notif-trigger.is-unread { color: #BFDBFE; }
+.shell-side .shell-link.notif-trigger.is-critical { color: #FCA5A5; }
+.shell-side .shell-link.notif-trigger.is-unread.is-active { background: rgba(37, 99, 235, .2); }
+.shell-side .shell-link.notif-trigger.is-critical.is-active { background: rgba(220, 38, 38, .18); }
+.shell-side .notif-count { margin-left: 0; }
+
+/* ============ pie del menú ============ */
+.sb-foot {
+  display: grid; gap: 6px; padding: var(--s3) var(--s2) 0;
+  border-top: 1px solid var(--sb-line-soft);
+}
+.sb-local {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 11px; color: var(--sb-faint); line-height: 1.4;
+}
+.sb-local svg { width: 13px; height: 13px; flex: none; color: #34D399; }
+.shell-foot {
+  margin: 0; font-size: 10.5px; color: #475569;
+  font-variant-numeric: tabular-nums; letter-spacing: .02em;
+}
+
+/* ============ barra superior (móvil) ============ */
+.shell-topbar {
+  display: none; align-items: center; gap: var(--s3);
+  position: sticky; top: 0; z-index: 40;
+  padding: 10px var(--s4);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.shell-burger {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); font-size: 17px; cursor: pointer;
+}
+.shell-burger:hover { border-color: var(--brand); color: var(--brand-dark); }
+.shell-topbar .shell-brand { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.shell-topbar .shell-logo {
+  width: 30px; height: 30px; flex: none; border-radius: 9px;
+  display: grid; place-items: center; font-weight: 800; color: #04121F;
+  background: linear-gradient(150deg, #7DD3FC 0%, #38BDF8 45%, #2563EB 100%);
+}
+.shell-topbar .shell-brand strong {
+  font-size: 15px; letter-spacing: -.01em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .shell-backdrop { display: none; }
 
-.shell-placeholder {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--r-md); padding: var(--s5); box-shadow: var(--shadow);
-  color: var(--text-muted);
+/* ============ área de trabajo ============ */
+.shell-main {
+  min-width: 0; padding: var(--s5);
+  background:
+    radial-gradient(90% 40% at 100% 0%, rgba(37, 99, 235, .05) 0%, transparent 70%),
+    var(--bg);
 }
 
-/* ============ ventana mediana: barra de iconos ============
-   Devuelve 164 px al contenido, que es justo donde los filtros se ahogaban. */
-@media (max-width: 1100px) {
-  .shell { --sidebar-w: 68px; }
-  .shell-side { padding: var(--s3) var(--s2); align-items: center; }
-  .shell-brand strong, .shell-link-label, .shell-foot { display: none; }
-  .shell-link { justify-content: center; padding: 10px; width: 44px; }
-  .shell-main { padding: var(--s4); }
-}
-
-/* ============ ventana estrecha: menú deslizable ============ */
-@media (max-width: 760px) {
-  .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .shell-topbar {
-    display: flex; align-items: center; gap: var(--s3);
-    padding: var(--s3) var(--s4); background: var(--surface);
-    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30;
-  }
-  .shell-burger {
-    width: 38px; height: 38px; flex: none; display: grid; place-items: center;
-    border: 1px solid var(--border); border-radius: var(--r-sm);
-    background: var(--surface); color: var(--text); cursor: pointer; font-size: 17px;
-  }
-  .shell-burger:hover { border-color: var(--brand); color: var(--brand-dark); }
-
+/* ============ responsive ============ */
+@media (max-width: 980px) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .shell-topbar { display: flex; }
   .shell-side {
-    position: fixed; top: 0; left: 0; bottom: 0; width: 260px; z-index: 40;
-    align-items: stretch; padding: var(--s4); gap: var(--s5);
-    transform: translateX(-100%); transition: transform .2s cubic-bezier(.4, 0, .2, 1);
-    box-shadow: 0 0 40px rgba(15, 23, 42, .2);
+    position: fixed; inset: 0 auto 0 0; width: min(292px, 86vw); height: 100dvh;
+    transform: translateX(-102%); transition: transform .24s cubic-bezier(.4, 0, .2, 1);
+    box-shadow: 0 0 60px rgba(2, 8, 20, .6);
   }
   .shell.is-open .shell-side { transform: none; }
-  .shell-brand strong, .shell-link-label, .shell-foot { display: block; }
-  .shell-link { justify-content: flex-start; padding: 10px var(--s3); width: auto; }
-
   .shell-backdrop {
-    display: block; position: fixed; inset: 0; z-index: 35;
-    background: rgba(15, 23, 42, .4); opacity: 0; pointer-events: none;
-    transition: opacity .2s ease;
+    display: block; position: fixed; inset: 0; z-index: 55;
+    background: rgba(8, 15, 27, .5); backdrop-filter: blur(2px);
+    opacity: 0; pointer-events: none; transition: opacity .2s ease;
   }
   .shell.is-open .shell-backdrop { opacity: 1; pointer-events: auto; }
   .shell-main { padding: var(--s4); }
+  .sb-key { opacity: 1; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-side, .shell-backdrop, .shell-side .shell-link,
+  .shell-side .shell-link::before, .sb-key { transition: none !important; }
+  .shell-side .shell-link:hover { transform: none; }
+}
+
+/* ============ marca con el icono real ============ */
+.shell-logo { overflow: hidden; padding: 0; }
+.shell-logo img {
+  width: 100%; height: 100%; display: block;
+  object-fit: cover; border-radius: inherit;
+}
+.shell-side .shell-brand-text strong { letter-spacing: .04em; }

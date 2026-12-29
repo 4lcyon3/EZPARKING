@@ -1,0 +1,48 @@
+/* La vista del turno es "dentro del estacionamiento". El control lo dice con
+   palabras, no con una casilla: se ve qué se está mirando sin interpretarla. */
+.field-view { flex: 0 0 auto; }
+
+.viewseg {
+  display: inline-flex; padding: 3px; gap: 3px;
+  background: var(--neutral-bg); border: 1px solid var(--border);
+  border-radius: 99px;
+}
+.viewseg-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  padding: 7px 14px; border-radius: 99px; border: 1px solid transparent;
+  background: transparent; color: var(--text-muted); white-space: nowrap;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.viewseg-btn:hover:not(.is-on) { color: var(--text); background: var(--surface); }
+.viewseg-btn.is-on {
+  background: var(--surface); color: var(--brand-dark); border-color: #BFD7FE;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .08), 0 0 0 3px rgba(37, 99, 235, .1);
+}
+.viewseg-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.viewseg-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex: none;
+  background: currentColor; opacity: .45;
+}
+.viewseg-btn.is-on .viewseg-dot {
+  opacity: 1; background: var(--paid);
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, .18);
+}
+.viewseg-btn.is-on.is-history .viewseg-dot {
+  background: var(--neutral); box-shadow: 0 0 0 3px rgba(100, 116, 139, .16);
+}
+
+.veh-count.is-live {
+  background: var(--paid-bg); border-color: #BBF7D0; color: #166534;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.veh-count.is-live::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--paid); box-shadow: 0 0 0 3px rgba(22, 163, 74, .18);
+}
+
+@media (max-width: 760px) {
+  .field-view { flex: 1 1 100%; }
+  .viewseg { width: 100%; }
+  .viewseg-btn { flex: 1; justify-content: center; }
+}

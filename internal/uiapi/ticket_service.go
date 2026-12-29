@@ -50,6 +50,13 @@ type TicketPrintDTO struct {
 	PrintedAt string `json:"printedAt"`
 }
 
+type PrinterDTO struct {
+	Name    string `json:"name"`
+	Default bool   `json:"default"`
+	Shared  bool   `json:"shared"`
+	Offline bool   `json:"offline"`
+}
+
 type TicketDetailDTO struct {
 	StayID          int64             `json:"stayId"`
 	Ticket          string            `json:"ticket"`
@@ -87,15 +94,35 @@ type TicketPrintRequest struct {
 	StayID   int64  `json:"stayId"`
 	Format   string `json:"format"`
 	Reason   string `json:"reason"`
+	Printer  string `json:"printer"`
 	Operator string `json:"operator"`
 }
 
 type TicketPrintResultDTO struct {
-	Path       string `json:"path"`
-	Filename   string `json:"filename"`
-	Number     int    `json:"number"`
-	PrintCount int    `json:"printCount"`
-	Reason     string `json:"reason"`
+	PrintID    int64        `json:"printId"`
+	Filename   string       `json:"filename"`
+	Number     int          `json:"number"`
+	PrintCount int          `json:"printCount"`
+	Reason     string       `json:"reason"`
+	Format     string       `json:"format"`
+	Printer    string       `json:"printer"`
+	Sent       bool         `json:"sent"`
+	Handoff    bool         `json:"handoff"`
+	SendError  string       `json:"sendError"`
+	Printers   []PrinterDTO `json:"printers"`
+	Ticket     string       `json:"ticket"`
+	Plate      string       `json:"plate"`
+}
+
+type TicketSendRequest struct {
+	PrintID  int64  `json:"printId"`
+	Printer  string `json:"printer"`
+	Operator string `json:"operator"`
+}
+
+type TicketSendResultDTO struct {
+	Printer string `json:"printer"`
+	Offline bool   `json:"offline"`
 }
 
 func ticketTime(t time.Time) string {
@@ -103,6 +130,14 @@ func ticketTime(t time.Time) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339)
+}
+
+func toPrinterDTO(list []dticket.Printer) []PrinterDTO {
+	out := make([]PrinterDTO, 0, len(list))
+	for _, p := range list {
+		out = append(out, PrinterDTO{Name: p.Name, Default: p.Default, Shared: p.Shared, Offline: p.Offline})
+	}
+	return out
 }
 
 func (s *TicketService) Detail(stayID int64) (TicketDetailDTO, error) {
@@ -154,22 +189,40 @@ func (s *TicketService) Detail(stayID int64) (TicketDetailDTO, error) {
 
 func (s *TicketService) Print(r TicketPrintRequest) (TicketPrintResultDTO, error) {
 	res, err := s.svc.Print(context.Background(), appticket.PrintInput{
-		StayID: r.StayID, Format: r.Format, Reason: r.Reason,
+		StayID: r.StayID, Format: r.Format, Reason: r.Reason, Printer: r.Printer,
 		Operator: resolveOperator(r.Operator),
 	})
 	if err != nil {
 		return TicketPrintResultDTO{}, err
 	}
 	return TicketPrintResultDTO{
-		Path: res.Path, Filename: res.Filename, Number: res.Number,
-		PrintCount: res.PrintCount, Reason: res.Reason,
+		PrintID: res.PrintID, Filename: res.Filename,
+		Number: res.Number, PrintCount: res.PrintCount, Reason: res.Reason,
+		Format: res.Format, Printer: res.Printer, Sent: res.Sent,
+		Handoff: res.Handoff, SendError: res.SendError,
+		Printers: toPrinterDTO(res.Printers),
+		Ticket:   res.Ticket, Plate: res.Plate,
 	}, nil
 }
 
-func (s *TicketService) OpenFile(path string) error {
-	return s.svc.OpenFile(context.Background(), path)
+func (s *TicketService) Printers() ([]PrinterDTO, error) {
+	list, err := s.svc.Printers(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	return toPrinterDTO(list), nil
 }
 
-func (s *TicketService) OpenFolder() error {
-	return s.svc.OpenFolder(context.Background())
+// OpenDocument regenera el comprobante de una impresión ya registrada y lo
+// abre. No consume un número nuevo: es el mismo papel.
+func (s *TicketService) OpenDocument(printID int64) error {
+	return s.svc.OpenDocument(context.Background(), printID)
+}
+
+func (s *TicketService) SendTo(r TicketSendRequest) (TicketSendResultDTO, error) {
+	p, err := s.svc.SendTo(context.Background(), r.PrintID, r.Printer, resolveOperator(r.Operator))
+	if err != nil {
+		return TicketSendResultDTO{}, err
+	}
+	return TicketSendResultDTO{Printer: p.Name, Offline: p.Offline}, nil
 }

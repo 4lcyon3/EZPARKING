@@ -9,14 +9,21 @@ import { billingApi } from "../billing/api";
 import { resolveState } from "./state";
 import { InfoPopover } from "./InfoPopover";
 import { PrintDialog } from "./PrintDialog";
+import { PrintResultDialog } from "./PrintResultDialog";
+import type { PrintResult } from "./ticketApi";
 import { elapsedSeconds, formatDateTime, formatDuration } from "@/lib/format";
 import { useDialog } from "@/lib/useDialog";
 import "./vehicles.css";
 import "../billing/billing.css";
 import "../billing/void.css";
 import "./ticket.css";
+import "./filters.css";
 
 const PAGE = 25;
+
+// La vista por defecto del turno es lo que está dentro. Ver el historial
+// completo es una decisión explícita, no el estado de arranque.
+const DEFAULT_INSIDE = true;
 
 const COLUMNS: Array<{ key: string; label: string }> = [
   { key: "tipo", label: "Vehículo" },
@@ -41,7 +48,7 @@ export function VehiclesView() {
   const [plate, setPlate] = useState("");
   const [typeId, setTypeId] = useState(0);
   const [financial, setFinancial] = useState("");
-  const [onlyInside, setOnlyInside] = useState(false);
+  const [onlyInside, setOnlyInside] = useState(DEFAULT_INSIDE);
   const [sortBy, setSortBy] = useState("ingreso");
   const [sortDesc, setSortDesc] = useState(true);
   const [offset, setOffset] = useState(0);
@@ -51,6 +58,7 @@ export function VehiclesView() {
   const [voiding, setVoiding] = useState<Stay | null>(null);
   const [exiting, setExiting] = useState<Stay | null>(null);
   const [printing, setPrinting] = useState<Stay | null>(null);
+  const [printDone, setPrintDone] = useState<{ stay: Stay; result: PrintResult } | null>(null);
   const [info, setInfo] = useState<InfoTarget | null>(null);
 
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -117,12 +125,15 @@ export function VehiclesView() {
     };
   }, []);
 
-  const hasFilters = plate !== "" || typeId !== 0 || financial !== "" || onlyInside;
+  // Restablecer devuelve a la vista del turno, no a un listado sin criterio.
+  const pristine = plate === "" && typeId === 0 && financial === "" && onlyInside === DEFAULT_INSIDE;
+  const liveView = pristine && onlyInside;
 
   const range = useMemo(() => {
-    if (total === 0) return "Sin resultados";
+    if (total === 0) return liveView ? "Ninguno dentro" : "Sin resultados";
+    if (liveView) return `${total} ${total === 1 ? "vehículo dentro" : "vehículos dentro"}`;
     return `${offset + 1}–${Math.min(offset + items.length, total)} de ${total}`;
-  }, [offset, items.length, total]);
+  }, [offset, items.length, total, liveView]);
 
   function toggleSort(col: string) {
     if (sortBy === col) setSortDesc((d) => !d);
@@ -131,7 +142,13 @@ export function VehiclesView() {
   }
 
   function resetFilters() {
-    setPlate(""); setTypeId(0); setFinancial(""); setOnlyInside(false); setOffset(0);
+    setPlate(""); setTypeId(0); setFinancial("");
+    setOnlyInside(DEFAULT_INSIDE); setOffset(0);
+  }
+
+  function setView(inside: boolean) {
+    setOnlyInside(inside);
+    setOffset(0);
   }
 
   function afterChange(message?: string) {
@@ -202,7 +219,7 @@ export function VehiclesView() {
       <div className="veh-head">
         <div className="veh-title">
           <h1>Vehículos</h1>
-          <span className="veh-count" aria-live="polite">{range}</span>
+          <span className={`veh-count ${liveView ? "is-live" : ""}`} aria-live="polite">{range}</span>
         </div>
         <button className="btn-primary btn-new" onClick={() => setEditing({})}>
           <span aria-hidden className="plus">+</span> Nuevo ingreso
@@ -210,6 +227,22 @@ export function VehiclesView() {
       </div>
 
       <div className="filters" role="search" aria-label="Filtros de vehículos">
+        <div className="field field-view">
+          <span className="field-label">Vista</span>
+          <div className="viewseg" role="group" aria-label="Ámbito del listado">
+            <button className={`viewseg-btn ${onlyInside ? "is-on" : ""}`}
+                    onClick={() => setView(true)} aria-pressed={onlyInside}>
+              <span className="viewseg-dot" aria-hidden />
+              Dentro del estacionamiento
+            </button>
+            <button className={`viewseg-btn is-history ${!onlyInside ? "is-on" : ""}`}
+                    onClick={() => setView(false)} aria-pressed={!onlyInside}>
+              <span className="viewseg-dot" aria-hidden />
+              Todo el historial
+            </button>
+          </div>
+        </div>
+
         <div className="field field-search">
           <label htmlFor="f-plate">Buscar placa</label>
           <div className="input-wrap">
@@ -241,18 +274,9 @@ export function VehiclesView() {
           </select>
         </div>
 
-        <div className="field field-toggle">
-          <span className="field-label">Ocupación</span>
-          <label className="switch">
-            <input type="checkbox" checked={onlyInside}
-                   onChange={(e) => { setOnlyInside(e.target.checked); setOffset(0); }} />
-            <span className="switch-track" aria-hidden><span className="switch-thumb" /></span>
-            <span className="switch-text">Solo dentro</span>
-          </label>
-        </div>
-
-        <button className="btn-ghost btn-reset" onClick={resetFilters} disabled={!hasFilters}>
-          Limpiar filtros
+        <button className="btn-ghost btn-reset" onClick={resetFilters} disabled={pristine}
+                title="Volver a la vista del turno: solo los vehículos dentro">
+          Restablecer vista
         </button>
       </div>
 
@@ -279,7 +303,6 @@ export function VehiclesView() {
                   </th>
                 );
               })}
-              <th className="th-info"><span className="vh-sr">Información</span></th>
               <th className="th-actions">Acciones</th>
             </tr>
           </thead>
@@ -310,17 +333,6 @@ export function VehiclesView() {
                     <span className={`badge badge-${st.tone}`}>{st.label}</span>
                     {st.secondary.length > 0 && <div className="muted">{st.secondary.join(" · ")}</div>}
                   </td>
-                  <td className="cell-info">
-                    <button
-                      className={`btn-icon ${infoOpen ? "is-on" : ""}`}
-                      onClick={(e) => openInfo(s, e.currentTarget)}
-                      aria-expanded={infoOpen}
-                      aria-label={`Información completa de ${s.plate || s.ticket}`}
-                      title="Ver información completa"
-                    >
-                      <InfoIcon size={17} />
-                    </button>
-                  </td>
                   <td className="cell-actions">
                     <div className="row-actions row-actions-center">
                       {inside && pending && (
@@ -338,6 +350,15 @@ export function VehiclesView() {
                               title={pending ? "Editar placa, tipo o tarifa" : "No editable: el cobro ya fue registrado"}>
                         Editar
                       </button>
+                      <button
+                        className={`btn-icon ${infoOpen ? "is-on" : ""}`}
+                        onClick={(e) => openInfo(s, e.currentTarget)}
+                        aria-expanded={infoOpen}
+                        aria-label={`Información completa de ${s.plate || s.ticket}`}
+                        title="Ver información completa"
+                      >
+                        <InfoIcon size={17} />
+                      </button>
                       <button className="btn-icon btn-print" onClick={() => setPrinting(s)}
                               aria-label={`Imprimir ticket de ${s.plate || s.ticket}`}
                               title="Imprimir ticket">
@@ -351,21 +372,30 @@ export function VehiclesView() {
 
             {items.length === 0 && !loading && (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={5}>
                   <div className="empty">
-                    <span className="empty-mark" aria-hidden>🅿️</span>
+                    <span className="empty-mark" aria-hidden>{onlyInside ? "🅿️" : "🗂️"}</span>
                     <p className="empty-title">
-                      {hasFilters ? "Ningún vehículo coincide con los filtros" : "Todavía no hay vehículos registrados"}
+                      {pristine
+                        ? (onlyInside ? "No hay vehículos dentro ahora mismo" : "Todavía no hay vehículos registrados")
+                        : "Ningún vehículo coincide con los filtros"}
                     </p>
                     <p className="muted">
-                      {hasFilters
-                        ? "Prueba con otro criterio o limpia los filtros para ver todo el historial."
-                        : "Registra el primer ingreso para empezar a controlar la permanencia."}
+                      {pristine
+                        ? (onlyInside
+                          ? "El estacionamiento está libre. Registra un ingreso para empezar a controlar la permanencia."
+                          : "Registra el primer ingreso para empezar a construir el historial.")
+                        : "Prueba con otro criterio, o vuelve a la vista del turno para ver solo los que están dentro."}
                     </p>
-                    {hasFilters ? (
-                      <button className="btn-ghost" onClick={resetFilters}>Limpiar filtros</button>
-                    ) : (
+                    {pristine ? (
                       <button className="btn-primary" onClick={() => setEditing({})}>+ Nuevo ingreso</button>
+                    ) : (
+                      <div className="row-actions row-actions-center">
+                        <button className="btn-ghost" onClick={resetFilters}>Restablecer vista</button>
+                        {onlyInside && (
+                          <button className="btn-ghost" onClick={() => setView(false)}>Ver todo el historial</button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </td>
@@ -374,7 +404,7 @@ export function VehiclesView() {
 
             {items.length === 0 && loading && (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={5}>
                   <div className="skeleton-rows">
                     <span className="skeleton-line w70" />
                     <span className="skeleton-line w55" />
@@ -388,7 +418,9 @@ export function VehiclesView() {
       </div>
 
       <footer className="pager">
-        <span className="muted">{loading ? "Actualizando…" : range}</span>
+        <span className="muted">
+          {loading ? "Actualizando…" : liveView ? range : `${range} · ${onlyInside ? "solo dentro" : "historial completo"}`}
+        </span>
         <div className="pager-actions">
           <button className="btn-ghost btn-sm" disabled={offset === 0}
                   onClick={() => setOffset(Math.max(0, offset - PAGE))}>← Anterior</button>
@@ -407,7 +439,28 @@ export function VehiclesView() {
       )}
 
       {printing && (
-        <PrintDialog stayId={printing.id} onClose={() => setPrinting(null)} onPrinted={load} />
+        <PrintDialog
+          stayId={printing.id}
+          onClose={() => setPrinting(null)}
+          onPrinted={load}
+          onDone={(result) => {
+            const stay = printing;
+            setPrinting(null);
+            setPrintDone({ stay, result });
+          }}
+        />
+      )}
+
+      {printDone && (
+        <PrintResultDialog
+          result={printDone.result}
+          onClose={() => setPrintDone(null)}
+          onRetry={() => {
+            const stay = printDone.stay;
+            setPrintDone(null);
+            setPrinting(stay);
+          }}
+        />
       )}
 
       {editing && (

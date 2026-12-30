@@ -28,5 +28,5 @@ export default function App() {
   }, [ready]);
 
   if (!ready) return <Splash label="Preparando…" />;
-  return <AppShell version={info?.version ?? "0.1.0"} vendor={info?.vendor ?? "Genesys"} />;
+  return <AppShell version={info?.version ?? "1.0.0-beta"} vendor={info?.vendor ?? "Genesys"} />;
 }

@@ -37,7 +37,6 @@ const GLYPHS: Record<string, ReactNode> = {
   tow: <>{body("M2 22v-6l3-1 3-4h6v11Z")}{line("M9 12h4v4H7Z")}{line("M14 14l14-6", 2.2)}{line("M28 8v6", 2)}{line("M26 14h4", 2)}{W(7, 22.5, 2.6)}{W(22, 22.5, 2.6)}</>,
   tractor: <>{body("M6 20l2-6h8v6Z")}{box(12, 7, 8, 7)}{line("M12 7h8v7h-8Z")}{W(22, 21, 6)}{W(8, 23, 3.6)}</>,
   forklift: <>{body("M5 20v-6h11v6Z")}{line("M5 14h11v6H5Z")}{line("M18 21V6", 2.2)}{line("M18 21h9", 2.4)}{line("M24 21v-4", 2)}{W(9, 23, 3)}{W(19, 23, 2.6)}</>,
-
   cash: <>{box(2, 9, 28, 14, 2)}{line("M2 9h28v14H2Z")}{W(16, 16, 3.6)}{line("M6 13v6M26 13v6", 1.6)}</>,
   coins: <>{W(12, 19, 7)}{W(21, 13, 6)}{line("M9 19h6M18 13h6", 1.6)}</>,
   bank: <>{body("M2 12 16 5l14 7Z")}{line("M2 12 16 5l14 7", 2)}{line("M6 15v9M12 15v9M20 15v9M26 15v9", 2)}{line("M2 27h28", 2.2)}</>,
@@ -50,9 +49,31 @@ const GLYPHS: Record<string, ReactNode> = {
   pos: <>{body("M6 3h20v22q0 2-2 2H8q-2 0-2-2Z")}{line("M6 3h20v22q0 2-2 2H8q-2 0-2-2Z")}{box(9, 6, 14, 6, 1)}{line("M9 6h14v6H9Z")}{line("M10 16h2M15 16h2M20 16h2M10 20h2M15 20h2M20 20h2", 2)}{line("M6 27h20", 1.6)}</>,
   check: <>{box(2, 7, 28, 18, 2)}{line("M2 7h28v18H2Z")}{line("M6 12h12M6 16h8", 1.7)}{line("M17 20q3-4 5 0t5-2", 1.9)}{line("M6 21h6", 1.5)}</>,
   voucher: <>{body("M3 8h26v5a3 3 0 0 0 0 6v5H3v-5a3 3 0 0 0 0-6Z")}{line("M3 8h26v5a3 3 0 0 0 0 6v5H3v-5a3 3 0 0 0 0-6Z")}{line("M16 9v14", 1.6)}{line("M7 13h5M7 18h5M20 13h5M20 18h5", 1.6)}</>,
-
   __fallback: <>{box(4, 10, 24, 12, 2)}{line("M4 10h24v12H4Z")}{W(10, 23, 2.4)}{W(22, 23, 2.4)}</>,
 };
+
+// Claves heredadas. El catálogo inicial sembró "bike" donde el sistema de
+// iconos llama "bicycle": sin esta equivalencia, una bicicleta se dibujaba con
+// el glifo de reserva, que parece un bus. La migración normaliza los datos, y
+// esta tabla cubre cualquier registro antiguo que aún llegue con la clave vieja.
+const ICON_ALIASES: Record<string, string> = {
+  bike: "bicycle",
+  bicycl: "bicycle",
+  moto: "motorcycle",
+  auto: "car",
+  camion: "truck",
+  camión: "truck",
+  efectivo: "cash",
+  transferencia: "transfer",
+  billetera: "wallet",
+};
+
+// resolveIconKey lleva cualquier clave al nombre canónico del catálogo.
+export function resolveIconKey(name: string): string {
+  const key = (name ?? "").trim().toLowerCase();
+  const mapped = ICON_ALIASES[key] ?? key;
+  return GLYPHS[mapped] ? mapped : "__fallback";
+}
 
 export const ICON_LABELS: Record<string, string> = {
   car: "Automóvil", suv: "Camioneta", pickup: "Pick-up", van: "Furgón",
@@ -67,13 +88,14 @@ export const ICON_LABELS: Record<string, string> = {
 };
 
 export function iconLabel(name: string): string {
-  return ICON_LABELS[name] ?? name;
+  const key = resolveIconKey(name);
+  return ICON_LABELS[key] ?? name;
 }
 
 type Props = { name: string; size?: number; className?: string; title?: string };
 
 export function Icon({ name, size = 24, className, title }: Props) {
-  const glyph = GLYPHS[name] ?? GLYPHS.__fallback;
+  const glyph = GLYPHS[resolveIconKey(name)];
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} className={className}
          strokeLinecap="round" strokeLinejoin="round" focusable="false"

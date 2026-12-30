@@ -1,0 +1,69 @@
+END USER LICENSE AGREEMENT (EULA) / ACUERDO DE LICENCIA DE USUARIO FINAL
+Software: EZPARKING
+Last Updated / Última actualización: December 2026
+
+[ENGLISH]
+IMPORTANT: READ THIS AGREEMENT CAREFULLY BEFORE INSTALLING OR USING THIS SOFTWARE. BY CLICKING "I AGREE" OR INSTALLING THE SOFTWARE, YOU AGREE TO BE BOUND BY THESE TERMS WORLDWIDE.
+
+1. FREE LICENSE GRANT
+Genesys ("4lcyone3") grants you a personal, worldwide, royalty-free, non-exclusive, non-transferable license to download, install, and execute the official compiled version of "EZPARKING" ("the Software") on Microsoft Windows 10 or Windows 11 computers.
+
+2. PROHIBITION OF COMMERCIALIZATION BY THIRD PARTIES
+The official Software is distributed completely free of charge. You are strictly prohibited from:
+a) Selling, renting, leasing, sublicensing, distributing for profit, or charging any fee for the download, installation, or access to this official installer or executable anywhere in the world.
+b) Bundling the Software into commercial packages, subscriptions, or paid products without prior written authorization from the Author.
+c) Redistributing modified binaries while retaining the name "[NOMBRE DE TU APP]", its logos, or visual identity.
+
+3. INTELLECTUAL PROPERTY & OPEN SOURCE
+While the underlying source code may be available under the MIT License at https://github.com/4lcyon3, the visual assets, trade name, branding, icons, and official compiled binaries are the exclusive property of the Author. Third-party components are listed in THIRD-PARTY-NOTICES.txt.
+
+4. LOCAL OPERATION & HARDWARE
+The Software operates 100% offline on your local machine and interacts solely with local peripherals (such as cable-connected printers). You are responsible for maintaining appropriate Windows drivers for your hardware.
+
+5. EXPORT COMPLIANCE
+You agree to comply with all applicable international export control laws and regulations and will not use or distribute the Software in violation of such laws.
+
+6. DISCLAIMER OF WARRANTIES ("AS IS")
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. THE AUTHOR HAS NO OBLIGATION TO PROVIDE TECHNICAL SUPPORT OR UPDATES.
+
+7. LIMITATION OF LIABILITY
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES (INCLUDING DATA LOSS, PRINTING ERRORS, OR BUSINESS INTERRUPTION) ARISING OUT OF THE USE OR INABILITY TO USE THE SOFTWARE.
+
+8. GOVERNING LAW
+This Agreement is governed by the laws of the Republic of Peru, without prejudice to mandatory consumer protection laws applicable in your country of residence.
+
+Contact: lugurus554@gmail.com
+
+================================================================================
+
+[ESPAÑOL]
+IMPORTANTE: LEA ESTE ACUERDO CUIDADOSAMENTE ANTES DE INSTALAR O UTILIZAR ESTE SOFTWARE. AL HACER CLIC EN "ACEPTO" O INSTALAR EL PROGRAMA, USTED ACEPTA QUEDAR VINCULADO POR ESTOS TÉRMINOS A NIVEL MUNDIAL.
+
+1. CONCESIÓN DE LICENCIA GRATUITA
+Genesys ("4lcyon3") le otorga una licencia personal, mundial, gratuita, no exclusiva e intransferible para descargar, instalar y ejecutar la versión compilada oficial de "[NOMBRE DE TU APP]" ("el Software") en computadoras con sistema operativo Microsoft Windows 10 o Windows 11.
+
+2. PROHIBICIÓN DE COMERCIALIZACIÓN POR TERCEROS
+El Software oficial se distribuye de forma totalmente gratuita a nivel mundial. Queda estrictamente prohibido:
+a) Vender, alquilar, sublicenciar, distribuir con fines de lucro o cobrar cualquier tarifa por la descarga, instalación o acceso a este instalador o ejecutable oficial.
+b) Incluir el Software como parte de paquetes comerciales, suscripciones o productos de pago sin la autorización previa y por escrito del Autor.
+c) Redistribuir versiones modificadas del ejecutable manteniendo el nombre "[NOMBRE DE TU APP]", sus logotipos o su identidad visual.
+
+3. PROPIEDAD INTELECTUAL Y CÓDIGO ABIERTO
+Si bien el código fuente base puede estar disponible bajo licencia MIT en https://github.com/4lcyon3, los activos visuales, nombre comercial, marca, iconos y binarios compilados oficialmente son propiedad exclusiva del Autor. Los componentes de terceros se detallan en THIRD-PARTY-NOTICES.txt.
+
+4. FUNCIONAMIENTO LOCAL Y HARDWARE
+El Software opera de manera 100 % local (offline) en su equipo y puede interactuar con periféricos conectados localmente (como impresoras por cable). Usted es responsable de contar con los controladores (drivers) adecuados de Windows.
+
+5. CUMPLIMIENTO DE EXPORTACIÓN
+Usted acepta cumplir con todas las leyes y regulaciones internacionales de control de exportaciones aplicables y no utilizará ni distribuirá el Software infringiendo dichas normas.
+
+6. EXENCIÓN DE GARANTÍAS ("TAL CUAL")
+EL SOFTWARE SE PROPORCIONA "TAL CUAL" ("AS IS"), SIN GARANTÍA DE NINGÚN TIPO, EXPRESA O IMPLÍCITA, INCLUYENDO GARANTÍAS DE COMERCIABILIDAD, IDONEIDAD PARA UN PROPÓSITO PARTICULAR O AUSENCIA DE INFRACCIÓN. EL AUTOR NO ESTÁ OBLIGADO A BRINDAR SOPORTE TÉCNICO NI ACTUALIZACIONES.
+
+7. LIMITACIÓN DE RESPONSABILIDAD
+EN LA MÁXIMA MEDIDA PERMITIDA POR LA LEY APLICABLE, EN NINGÚN CASO EL AUTOR SERÁ RESPONSABLE POR DAÑOS DIRECTOS, INDIRECTOS, INCIDENTALES O CONSECUENTES (INCLUIDA LA PÉRDIDA DE DATOS, FALLOS DE IMPRESIÓN O INTERRUPCIÓN DEL NEGOCIO) DERIVADOS DEL USO O IMPOSIBILIDAD DE USO DEL SOFTWARE.
+
+8. LEY APLICABLE
+Este Acuerdo se rige por las leyes de la República del Perú, sin perjuicio de las normas imperativas de protección al consumidor que resulten aplicables en su país de residencia.
+
+Contacto del Autor: lugurus554@gmail.com

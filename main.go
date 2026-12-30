@@ -156,7 +156,7 @@ func main() {
 		MinWidth:         1024,
 		MinHeight:        640,
 		InitialPosition:  application.WindowCentered,
-		BackgroundColour: application.NewRGB(248, 250, 252),
+		BackgroundColour: application.NewRGB(5, 11, 24),
 		Hidden:           true,
 		URL:              "/",
 	})

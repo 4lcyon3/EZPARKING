@@ -145,24 +145,34 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
           </div>
         ) : (
           <>
+            {/* Sin «X»: Cancelar es la única salida y está en todas las ramas.
+                El aviso de Esc la hace descubrible sin duplicar el control. */}
             <header className="charge-head">
               <h2>Cobrar vehículo</h2>
-              <button className="input-clear" onClick={onClose} disabled={busy} aria-label="Cerrar">×</button>
+              <span className="muted">Esc cierra</span>
             </header>
 
             {!quote || !catalog ? (
               error ? (
                 <div className="alert alert-error">
                   <p>{error.message}</p>
-                  <button className="btn-ghost" onClick={load}>Reintentar</button>
+                  <div className="row-actions">
+                    <button className="btn-ghost" onClick={load}>Reintentar</button>
+                    <button className="btn-ghost" onClick={onClose}>Cancelar</button>
+                  </div>
                 </div>
               ) : (
-                <div className="skeleton-rows" aria-busy="true">
-                  <span className="skeleton-line w55" />
-                  <span className="skeleton-line w70" />
-                  <span className="skeleton-line w40" />
-                  <p className="muted">Calculando importe…</p>
-                </div>
+                <>
+                  <div className="skeleton-rows" aria-busy="true">
+                    <span className="skeleton-line w55" />
+                    <span className="skeleton-line w70" />
+                    <span className="skeleton-line w40" />
+                    <p className="muted">Calculando importe…</p>
+                  </div>
+                  <div className="actions">
+                    <button className="btn-ghost" onClick={onClose}>Cancelar</button>
+                  </div>
+                </>
               )
             ) : (
               <>
@@ -202,7 +212,9 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
                         <span className="tabular">{formatMoney(s.amountMinor, currency, digits)}</span>
                       </li>
                     ))}
-                    {quote.segments.length === 0 && <li><span>Sin tiempo facturable</span><span className="tabular">{formatMoney(0, currency, digits)}</span></li>}
+                    {quote.segments.length === 0 && (
+                      <li><span>Sin tiempo facturable</span><span className="tabular">{formatMoney(0, currency, digits)}</span></li>
+                    )}
                   </ul>
                   {quote.exceeded && (
                     <p className="charge-warn">
@@ -277,11 +289,7 @@ export function ChargeDialog({ stay, onClose, onChanged }: Props) {
                   )}
                 </section>
 
-                {error && (
-                  <div className="alert alert-error">
-                    <p>{error.message}</p>
-                  </div>
-                )}
+                {error && <div className="alert alert-error"><p>{error.message}</p></div>}
 
                 <p className="charge-note">
                   El importe se recalcula al confirmar, con la hora exacta del cobro.

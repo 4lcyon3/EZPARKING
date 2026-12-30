@@ -7,10 +7,10 @@ import (
 	"time"
 )
 
-// Seed siembra el catálogo inicial SOLO si la base está vacía de catálogo.
-// Es idempotente: ejecutarla en cada arranque no duplica nada ni pisa los
-// cambios del administrador. Los precios son plantillas editables, no reglas
-// del sistema: el administrador los cambia desde Configuración.
+// Seed siembra el catálogo mínimo para que una instalación nueva pueda operar.
+// Es idempotente: solo escribe lo que falta, nunca pisa lo que el negocio ya
+// configuró. Las claves de icono son las canónicas del sistema de iconos de la
+// interfaz: una clave inventada se dibujaría con el glifo de reserva.
 func Seed(ctx context.Context, db *sql.DB) error {
 	return NewTxManager(db).Within(ctx, func(c context.Context) error {
 		ex := dbtx(c, db)
@@ -30,7 +30,7 @@ func Seed(ctx context.Context, db *sql.DB) error {
 				{1, "Automóvil", "car", 1, 500},
 				{2, "Camioneta", "suv", 1, 700},
 				{3, "Motocicleta", "motorcycle", 1, 300},
-				{4, "Bicicleta", "bike", 0, 200},
+				{4, "Bicicleta", "bicycle", 0, 200},
 				{5, "Camión", "truck", 1, 1000},
 			}
 			for _, t := range catalog {
@@ -79,9 +79,9 @@ func Seed(ctx context.Context, db *sql.DB) error {
 			return err
 		}
 		if profiles == 0 {
-			// Perfil PROVISIONAL. El onboarding (Fase 7) detecta país, divisa y
-			// zona horaria del sistema y lo corrige. El trigger impide cambiar
-			// la divisa en cuanto exista el primer movimiento financiero.
+			// Perfil PROVISIONAL. El asistente de primer arranque detecta país,
+			// divisa y zona horaria del sistema y lo corrige. El trigger impide
+			// cambiar la divisa en cuanto exista el primer movimiento financiero.
 			if _, err := ex.ExecContext(c,
 				`INSERT INTO installation_profile(id,currency_code,minor_digits,pais,timezone,idioma,onboarding_completado,creado_utc)
 				 VALUES(1,'USD',2,'','UTC','es',0,?)`, now); err != nil {

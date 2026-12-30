@@ -32,12 +32,6 @@ const COLUMNS: Array<{ key: string; label: string }> = [
   { key: "estado", label: "Estado" },
 ];
 
-const FINANCIAL_OPTIONS = [
-  { value: "", label: "Todos los estados" },
-  { value: "PENDIENTE", label: "Pendiente de pago" },
-  { value: "PAGADO", label: "Pagado" },
-];
-
 type Notice = { text: string; undo?: Stay };
 type InfoTarget = { stay: Stay; anchor: HTMLElement };
 
@@ -47,7 +41,6 @@ export function VehiclesView() {
   const [total, setTotal] = useState(0);
   const [plate, setPlate] = useState("");
   const [typeId, setTypeId] = useState(0);
-  const [financial, setFinancial] = useState("");
   const [onlyInside, setOnlyInside] = useState(DEFAULT_INSIDE);
   const [sortBy, setSortBy] = useState("ingreso");
   const [sortDesc, setSortDesc] = useState(true);
@@ -85,7 +78,9 @@ export function VehiclesView() {
     setLoading(true);
     try {
       const page = await api.list({
-        plate, vehicleTypeId: typeId, onlyInside, financial,
+        // El estado de pago ya se lee en la columna Estado de cada fila:
+        // filtrarlo aparte duplicaba el criterio de "dentro del estacionamiento".
+        plate, vehicleTypeId: typeId, onlyInside, financial: "",
         sortBy, sortDesc, limit: PAGE, offset,
       });
       setItems(page.items);
@@ -96,7 +91,7 @@ export function VehiclesView() {
     } finally {
       setLoading(false);
     }
-  }, [plate, typeId, onlyInside, financial, sortBy, sortDesc, offset]);
+  }, [plate, typeId, onlyInside, sortBy, sortDesc, offset]);
 
   useEffect(() => { loadCatalog(); }, [loadCatalog]);
   useEffect(() => { const id = setTimeout(load, 200); return () => clearTimeout(id); }, [load]);
@@ -126,7 +121,7 @@ export function VehiclesView() {
   }, []);
 
   // Restablecer devuelve a la vista del turno, no a un listado sin criterio.
-  const pristine = plate === "" && typeId === 0 && financial === "" && onlyInside === DEFAULT_INSIDE;
+  const pristine = plate === "" && typeId === 0 && onlyInside === DEFAULT_INSIDE;
   const liveView = pristine && onlyInside;
 
   const range = useMemo(() => {
@@ -142,7 +137,7 @@ export function VehiclesView() {
   }
 
   function resetFilters() {
-    setPlate(""); setTypeId(0); setFinancial("");
+    setPlate(""); setTypeId(0);
     setOnlyInside(DEFAULT_INSIDE); setOffset(0);
   }
 
@@ -264,13 +259,6 @@ export function VehiclesView() {
           <select id="f-type" value={typeId} onChange={(e) => { setTypeId(Number(e.target.value)); setOffset(0); }}>
             <option value={0}>Todos los tipos</option>
             {catalog.types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </div>
-
-        <div className="field">
-          <label htmlFor="f-fin">Estado de pago</label>
-          <select id="f-fin" value={financial} onChange={(e) => { setFinancial(e.target.value); setOffset(0); }}>
-            {FINANCIAL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
 

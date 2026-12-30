@@ -11,11 +11,30 @@
   --r-sm: 6px; --r-md: 10px; --r-lg: 16px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06);
+
+  /* Escala de capas. El menú lateral es chrome permanente: cualquier diálogo
+     que el operador abre tiene que quedar POR ENCIMA, o queda inutilizable.
+     Los valores se declaran aquí para que una hoja nueva no invente uno. */
+  --z-topbar: 40;
+  --z-backdrop: 55;
+  --z-sidebar: 60;
+  --z-dialog: 100;        /* cobro, ingreso, salida, anulación, egreso */
+  --z-dialog-print: 110;  /* impresión, que puede abrirse desde otro diálogo */
+  --z-popover: 120;       /* ficha flotante anclada a una fila */
+  --z-toast: 140;         /* avisos: visibles incluso sobre un diálogo */
+  --z-panel: 180;         /* restauración, borrado de reporte */
+  --z-panel-toast: 220;
+  --z-command: 240;       /* paleta de comandos y ayuda de atajos */
+  --z-confirm: 260;       /* confirmación de fuera de horario */
+  --z-skip: 300;          /* enlace para saltar al contenido */
+  --z-onboarding: 400;    /* asistente bloqueante: nada por encima */
 }
+
 [data-theme="dark"] {
   --bg: #0B1220; --surface: #111A2B; --border: #1E293B;
   --text: #E6EDF7; --text-muted: #94A3B8;
 }
+
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
@@ -24,3 +43,41 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button { font: inherit; cursor: pointer; }
+
+/* ============================================================
+   Corrección de apilamiento
+   El prefijo `body` sube la especificidad por encima de las reglas de cada
+   módulo, así el resultado no depende de qué hoja cargó último: ese orden lo
+   decide el grafo de módulos y no es fiable.
+   ============================================================ */
+
+body .shell-topbar { z-index: var(--z-topbar); }
+body .shell-backdrop { z-index: var(--z-backdrop); }
+body .shell-side { z-index: var(--z-sidebar); }
+
+body .overlay { z-index: var(--z-dialog); }
+body .tk-overlay { z-index: var(--z-dialog-print); }
+body .ip-card { z-index: var(--z-popover); }
+body .toast { z-index: var(--z-toast); }
+body .bk-overlay, body .dg-overlay { z-index: var(--z-panel); }
+body .bk-toasts, body .dg-toasts { z-index: var(--z-panel-toast); }
+body .cmdk-scrim, body .help-scrim { z-index: var(--z-command); }
+body .ooh-scrim { z-index: var(--z-confirm); }
+body .skip-link { z-index: var(--z-skip); }
+body .ob-scrim { z-index: var(--z-onboarding); }
+
+/* Un hijo con position:absolute dentro del diálogo debe anclarse al DIÁLOGO.
+   Sin un ancestro posicionado se ancla al overlay, que ocupa toda la pantalla,
+   y el control acaba pegado a una esquina de la ventana en vez de al panel. */
+body .dialog { position: relative; }
+
+/* El menú de impresora vive dentro del panel: su z-index es local al diálogo
+   y no debe compararse con la escala global. */
+body .ps-menu { z-index: 60; }
+
+/* ============ contención del botón de limpiar ============
+   .input-clear es absoluto para quedar dentro del campo de búsqueda. Fuera de
+   un .input-wrap no hay ancestro posicionado salvo el overlay, que ocupa toda
+   la ventana: el botón acababa en la esquina de la pantalla. Aquí fluye. */
+body .input-clear { position: static; }
+body .input-wrap .input-clear { position: absolute; right: 6px; }

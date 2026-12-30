@@ -39,7 +39,7 @@ func TestNombreHistoricoTrasDesactivarTipos(t *testing.T) {
 		Tx: sqlite.NewTxManager(db), Clock: fixedClock{t: now},
 	})
 
-	// Bicicleta sembrada: id 4, icono "bike", sin placa obligatoria.
+	// Bicicleta sembrada: id 4, icono "bicycle", sin placa obligatoria.
 	st, err := ing.Register(ctx, ingress.RegisterInput{
 		VehicleTypeID: 4, SchemeID: 4, Operator: "op1",
 	})
@@ -66,7 +66,7 @@ func TestNombreHistoricoTrasDesactivarTipos(t *testing.T) {
 	if got.VehicleTypeName != "Bicicleta" {
 		t.Fatalf("nombre histórico = %q, se esperaba %q (bug del genérico)", got.VehicleTypeName, "Bicicleta")
 	}
-	if got.IconKey != "bike" {
-		t.Fatalf("icono histórico = %q, se esperaba %q", got.IconKey, "bike")
+	if got.IconKey != "bicycle" {
+		t.Fatalf("icono histórico = %q, se esperaba %q", got.IconKey, "bicycle")
 	}
 }
